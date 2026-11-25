@@ -75,6 +75,24 @@ class SnowOntologyCodecTest {
     }
 
     @Test
+    void fullSamplePlanRoundTrips() throws Exception {
+        var in = ca.ucalgary.seng696.snowplow.planning.PlanningFixtures.sample();
+        var snapshot = ca.ucalgary.seng696.snowplow.planning.PlanningFixtures.sampleSnapshot(in);
+        var result = new ca.ucalgary.seng696.snowplow.planning.GreedyPackageBuilder(in.network())
+                .build(snapshot, new ca.ucalgary.seng696.snowplow.planning.PlanningDeadline(5));
+        PlanSummary p = new PlanSummary();
+        p.header("run-01", "event-01", 21, 5, 1);
+        p.setRequestId("plan-01");
+        p.setPlanId(result.planId());
+        p.setPackages(result.packages().stream().map(PlanConversions::toInfo).toList());
+        p.setValidationStatus("PASS");
+
+        PlanSummary back = assertInstanceOf(PlanReady.class, roundTrip(new PlanReady(p))).getPlan();
+        assertEquals(result.packages(), back.getPackages().stream()
+                .map(x -> PlanConversions.toDomain(x, result.planId())).toList());
+    }
+
+    @Test
     void computePlanActionRoundTrips() throws Exception {
         ComputePlan cp = new ComputePlan();
         cp.header("run-01", "event-01", 22, 3, 2);
@@ -98,11 +116,10 @@ class SnowOntologyCodecTest {
         p.header("run-01", "event-01", 23, 4, 2);
         p.setRequestId("plan-02");
         p.setSnapshotRevision(2);
-        p.setPackageCount(3);
         p.setValidationStatus("PASS"); // deferredDemandIds left empty on purpose
 
         PlanSummary back = assertInstanceOf(PlanReady.class, roundTrip(new PlanReady(p))).getPlan();
-        assertEquals(3, back.getPackageCount());
+        assertTrue(back.getPackages() == null || back.getPackages().isEmpty());
         assertEquals("PASS", back.getValidationStatus());
     }
 }

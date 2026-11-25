@@ -14,7 +14,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 /**
  * Boots the real JADE platform headless with the sample inputs and checks, from the CSV log,
  * that every agent registered, both weather subscriptions were accepted, the event opened at
- * the forecast trigger and the RequestPlan conversation completed.
+ * the forecast trigger and the RequestPlan conversation delivered a validated plan.
  */
 class PlatformSmokeTest {
 
@@ -40,7 +40,9 @@ class PlatformSmokeTest {
         assertTrue(contains(log, "DECISION,orchestrator,", "opened event-01"), "event opened at trigger");
         assertTrue(contains(log, "MESSAGE,orchestrator,planner,REQUEST,fipa-request", "ComputePlan"), "plan requested");
         assertTrue(contains(log, "MESSAGE,planner,orchestrator,AGREE,fipa-request", ""), "planner agreed");
-        assertTrue(contains(log, "DECISION,orchestrator,", "plan-01"), "orchestrator handled plan result");
+        assertTrue(contains(log, "DECISION,planner,", "validated package"), "planner built a validated plan");
+        assertTrue(contains(log, "MESSAGE,planner,orchestrator,INFORM,fipa-request", "PlanReady"), "PlanReady sent");
+        assertTrue(contains(log, "DECISION,orchestrator,", "plan-01 accepted"), "plan published on route board");
         assertTrue(log.stream().noneMatch(l -> l.contains(",ERROR,")), "no ERROR records:\n" + String.join("\n",
                 log.stream().filter(l -> l.contains(",ERROR,")).toList()));
     }

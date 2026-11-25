@@ -1,6 +1,7 @@
 package ca.ucalgary.seng696.snowplow.ui;
 
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
+import ca.ucalgary.seng696.snowplow.environment.RouteBoard;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityEvent;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivitySink;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityType;
@@ -83,6 +84,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     private final JLabel eventValue = value("Monitoring");
     private final JLabel demandValue = value("0 / 0");
     private final JLabel snowValue = value("0.0 cm");
+    private final JLabel boardValue = value("no plan");
     private final JProgressBar progress = new JProgressBar();
     private final JLabel status = new JLabel(" ");
     private final JToggleButton pause = new JToggleButton("Pause");
@@ -231,10 +233,11 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         top.add(titles, BorderLayout.WEST);
         top.add(controls, BorderLayout.EAST);
 
-        JPanel stats = new JPanel(new GridLayout(1, 4, 8, 0));
+        JPanel stats = new JPanel(new GridLayout(1, 5, 8, 0));
         stats.add(stat("Simulated clock", clockValue));
         stats.add(stat("Snow event (Orchestrator)", eventValue));
         stats.add(stat("Service demands done / total", demandValue));
+        stats.add(stat("Route board", boardValue));
         stats.add(stat("Snow fallen", snowValue));
 
         progress.setMaximum(Math.max(1, clock.lastTick()));
@@ -264,6 +267,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
                 progress.setString(clock.clockText(e.tick()) + " of " + clock.clockText(clock.lastTick() + 1));
                 demandValue.setText(ctx.world().ledger().completedCount() + " / " + ctx.world().ledger().size());
                 snowValue.setText(String.format("%.1f cm", ctx.world().totalSnowfallCm()));
+                updateBoard();
             }
             case AGENT_STATE -> {
                 agents.setState(e.agent(), e.summary());
@@ -289,9 +293,18 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         }
     }
 
+    private void updateBoard() {
+        RouteBoard board = ctx.world().routeBoard();
+        if (board.planId() != null) {
+            boardValue.setText(String.format("%s \u00b7 %d pkgs \u00b7 %d awarded", board.planId(),
+                    board.packages().size(), board.count(RouteBoard.PackageStatus.AWARDED)));
+        }
+    }
+
     /** Called when the run is over. */
     public void runFinished(String outcome) {
         SwingUtilities.invokeLater(() -> {
+            updateBoard();
             pause.setEnabled(false);
             progress.setString("finished — " + outcome);
         });

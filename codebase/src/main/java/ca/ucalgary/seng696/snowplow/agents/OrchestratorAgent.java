@@ -7,9 +7,13 @@ import ca.ucalgary.seng696.snowplow.behaviours.StreamReceiver;
 import ca.ucalgary.seng696.snowplow.behaviours.WeatherSubscriber;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
 import ca.ucalgary.seng696.snowplow.domain.EventStatus;
+import ca.ucalgary.seng696.snowplow.domain.RoutePackage;
+import ca.ucalgary.seng696.snowplow.domain.RouteStep;
+import ca.ucalgary.seng696.snowplow.domain.StepMode;
 import ca.ucalgary.seng696.snowplow.domain.ServiceDemand;
 import ca.ucalgary.seng696.snowplow.environment.WorldSnapshot;
 import ca.ucalgary.seng696.snowplow.ontology.ComputePlan;
+import ca.ucalgary.seng696.snowplow.ontology.PlanConversions;
 import ca.ucalgary.seng696.snowplow.ontology.PlanSummary;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import ca.ucalgary.seng696.snowplow.ontology.WeatherReport;
@@ -27,9 +31,10 @@ import java.util.stream.Collectors;
  * hazard review status.
  *
  * <p>Implemented: weather subscription, forecast trigger and single event opening with initial
- * demand, Plow discovery, RequestPlan conversation with the planner, receivers for progress and
- * hazard proposals. TODO: allocation (UC-O2), hazard review + repair (UC-O3), guarded closure
- * and metrics export (UC-O1).</p>
+ * demand, Plow discovery, RequestPlan conversation, stale-result check and publication of the
+ * validated plan on the route board, receivers for progress and hazard proposals.
+ * TODO: allocation (UC-O2), hazard review + repair (UC-O3), guarded closure and metrics export
+ * (UC-O1).</p>
  */
 public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour.Listener {
 
@@ -38,6 +43,7 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
     private String eventId;
     private EventStatus status = EventStatus.MONITORING;
     private int planRevision;
+    private String pendingRequestId;
     private double lastForecast;
 
     public OrchestratorAgent(RunContext ctx) {
@@ -104,6 +110,7 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         planRevision++;
         WorldSnapshot snapshot = ctx.world().freezeSnapshot(planRevision, tick);
         String requestId = String.format("plan-%02d", planRevision);
+        pendingRequestId = requestId;
 
         ComputePlan cp = stamp(new ComputePlan(), eventId, planRevision);
         cp.setRequestId(requestId);
@@ -128,14 +135,40 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
 
     @Override
     public void planReady(String requestId, PlanSummary plan) {
+        if (!requestId.equals(pendingRequestId) || plan.getSnapshotRevision() != planRevision) {
+            decision("discarded stale " + requestId + " (revision " + plan.getSnapshotRevision()
+                    + ", current " + planRevision + ")");
+            return;
+        }
+        if (!"PASS".equals(plan.getValidationStatus())) {
+            planFailed(requestId, "plan arrived without a PASS validation report");
+            return;
+        }
+        pendingRequestId = null;
+        List<RoutePackage> packages = plan.getPackages() == null ? List.of()
+                : plan.getPackages().stream().map(p -> PlanConversions.toDomain(p, plan.getPlanId())).toList();
+        ctx.world().routeBoard().publishPlan(plan.getPlanId(), plan.getSnapshotRevision(), packages);
+
+        double total = packages.stream().mapToDouble(RoutePackage::distanceM).sum();
+        double service = packages.stream().flatMap(p -> p.steps().stream())
+                .filter(s -> s.mode() == StepMode.SERVICE)
+                .mapToDouble(s -> ctx.world().network().edge(s.edgeId()).lengthM()).sum();
+        long passes = packages.stream().flatMap(p -> p.steps().stream()).map(RouteStep::demandId)
+                .filter(java.util.Objects::nonNull).count();
+        int deferred = plan.getDeferredDemandIds() == null ? 0 : plan.getDeferredDemandIds().size();
         status = EventStatus.ALLOCATING;
-        decision(requestId + " ready: " + plan.getPackageCount() + " package(s), validation "
-                + plan.getValidationStatus() + " → allocation (Contract Net) TODO");
+        decision(String.format("%s accepted: %d package(s) covering %d pass(es), %d deferred, %.1f km planned "
+                        + "(%.0f%% deadhead) → published on route board rev %d; allocation (Contract Net) TODO",
+                plan.getPlanId(), packages.size(), passes, deferred, total / 1000.0,
+                total > 0 ? 100.0 * (total - service) / total : 0.0, plan.getSnapshotRevision()));
         showState();
     }
 
     @Override
     public void planFailed(String requestId, String reason) {
+        if (requestId.equals(pendingRequestId)) {
+            pendingRequestId = null;
+        }
         decision(requestId + " failed: " + reason + " → dispatch suspended (UC-O1 alternative flow)");
         showState();
     }

@@ -24,6 +24,8 @@ public final class SnowOntology extends BeanOntology {
             add(ClearanceReport.class, false);
             add(Bid.class, false);
             add(WeatherReport.class, false);
+            add(StepInfo.class, false);
+            add(PackageInfo.class, false);
             add(PlanSummary.class, false);
             add(ServiceProgress.class, false);
             add(HazardObservation.class, false);

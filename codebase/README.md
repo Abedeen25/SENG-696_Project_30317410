@@ -5,9 +5,10 @@ Java 17 / JADE implementation of the system designed with the Gaia methodology i
 `../Assignments/SENG_696_Project_Proposal_Assignment_2.pdf` (A2, detailed design).
 Section references such as "A2 §11.2" point into those documents.
 
-**Status:** initial scaffold. The platform, all five agent types, the shared environment,
-input loading/validation, logging and the live monitor work end to end. The algorithms
-(routing, auctions, execution, hazard scoring, repair) are stubs marked `TODO(A2 §…)`.
+**Status:** the platform, all five agent types, the shared environment, input loading and
+validation, logging and the live monitor work end to end, and the Route Planner builds and
+independently validates real depot-to-depot packages. Allocation (Contract Net), execution,
+hazard scoring and plan repair are still stubs marked `TODO(A2 §…)`.
 
 ## Quick start
 
@@ -57,8 +58,12 @@ APIs used here are the same in 4.5.3 and 4.6.0. To use 4.6.0 exactly, download i
    - **Orchestrator** opens `event-01` when the forecast reaches 2 cm, creates one service
      demand per required pass, freezes a planning snapshot and sends `RequestPlan`
      (FIPA Request with a `ComputePlan` action).
-   - **Planner** agrees, runs the (stub) builder and returns an explicit FAILURE, so nothing
-     is auctioned from a partial plan.
+   - **Planner** agrees, builds greedy depot-to-depot packages per priority class (directed
+     Dijkstra, salt capacity, blocked edges deferred), checks them with an independent
+     validator, and returns `PlanReady` with every package and step, or an explicit FAILURE.
+     On the sample: 5 packages covering all 72 passes, built and validated in about 20 ms.
+   - **Orchestrator** discards stale results and publishes the validated plan on the route
+     board; the event moves to Allocating (auctions are the next step).
    - **Hazard Monitor** receives the official incidents and clearances in the weather feed.
    - **Plows** sit Idle at the depot with a full salt load; a scripted breakdown moves one to Failed.
 5. At the horizon, writes the outcome (currently `INCOMPLETE`, since nothing is plowed yet).
@@ -67,8 +72,8 @@ APIs used here are the same in 4.5.3 and 4.6.0. To use 4.6.0 exactly, download i
 
 The monitor (`ui/MonitorPanel`) shows what the agents are doing as it happens:
 
-- **Header:** simulated clock, the Orchestrator's event state, demands done / total, snow
-  fallen; Pause/Resume and a speed slider (ms per tick).
+- **Header:** simulated clock, the Orchestrator's event state, demands done / total, route
+  board (plan, packages, awarded), snow fallen; Pause/Resume and a speed slider (ms per tick).
 - **Agents:** one row per agent with its Gaia role(s), current state, last decision and
   message counts. Failed agents are shown in red.
 - **ACL messages:** every message delivered to an application agent, colour-coded by
@@ -151,14 +156,15 @@ codebase/
     ontology/     SnowOntology-v1 (BeanOntology) and vocabulary
     domain/       network, fleet, scenario, demand, packages, assignments, hazards
     environment/  World, WorldSnapshot, CoverageLedger, RouteBoard, EdgeSnowState
-    planning/     GreedyPackageBuilder, ShortestPaths, PlanningDeadline   (stubs)
-    validation/   InputValidator, IndependentPlanValidator (stub), ValidationReport
+    planning/     GreedyPackageBuilder, ShortestPaths, PlanningDeadline, PlanResult
+    validation/   InputValidator, IndependentPlanValidator, ValidationReport
     simulation/   ClockService, ScenarioReader, TickNotice, ExperimentRunner (stub)
     io/           InputLoader, EventLogWriter (CSV), SqliteRunStore, MetricsWriter
     monitoring/   ActivityBus + sinks, ObservedMessageQueue (captures delivered ACL)
     ui/           MonitorPanel, MonitorFrame
   src/main/resources/db/schema.sql
-  src/test/java/…              codec round-trip, input validation, scenario replay, platform smoke test
+  src/test/java/…              codec, input validation, scenario replay, shortest paths, package
+                               builder (incl. T4), validator mutations, platform smoke test
 ```
 
 ## Gaia model to code
@@ -174,7 +180,7 @@ codebase/
 | Protocol (A2 Table 8) | FIPA / protocol name | Initiator side | Responder side | Status |
 |---|---|---|---|---|
 | WeatherUpdate | `fipa-subscribe` | `WeatherSubscriber` (O, H) | `WeatherPublisher` (W) | working |
-| RequestPlan | `fipa-request` | `PlanRequestBehaviour` (O) | `PlanRequestResponder` (R) | conversation works; planner stub |
+| RequestPlan | `fipa-request` | `PlanRequestBehaviour` (O) | `PlanRequestResponder` (R) | working: validated plans |
 | AllocateRoutes | `fipa-contract-net` | `PackageAuctionBehaviour` (O) | `PackageBidResponder` (P) | stub (Plows refuse) |
 | ReportProgress | `snow-progress-v1` | Plow (TODO) | `StreamReceiver` (O) | receiver only |
 | ReportHazard | `snow-observation-v1` | Plow (TODO) | `StreamReceiver` (H) | receiver only |

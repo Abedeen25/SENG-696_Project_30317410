@@ -9,8 +9,12 @@ import ca.ucalgary.seng696.snowplow.domain.ScriptedIncident;
 import ca.ucalgary.seng696.snowplow.domain.StormScenario;
 import ca.ucalgary.seng696.snowplow.domain.StreetNetwork;
 
+import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Deque;
+import java.util.HashMap;
 import java.util.HashSet;
+import java.util.Map;
 import java.util.List;
 import java.util.Set;
 
@@ -18,7 +22,8 @@ import java.util.Set;
  * Startup validation of the three input files (FR1, A2 T1). Invalid inputs are rejected
  * before agent dispatch.
  *
- * <p>TODO(A2 &sect;13): reachability check from the depot to every required edge and back.</p>
+ * <p>Includes the reachability check of A2 &sect;13: every required edge must be reachable from
+ * the depot along edge directions, and the depot must be reachable again after servicing it.</p>
  */
 public final class InputValidator {
 
@@ -75,7 +80,48 @@ public final class InputValidator {
                 }
             }
         }
+        if (p.isEmpty()) {
+            p.addAll(checkReachability(net));
+        }
         return p;
+    }
+
+    /** Required edges whose start cannot be reached from the depot or whose end cannot return to it. */
+    static List<String> checkReachability(StreetNetwork net) {
+        Map<Long, List<Long>> forward = new HashMap<>();
+        Map<Long, List<Long>> backward = new HashMap<>();
+        for (DirectedEdge e : net.edges().values()) {
+            forward.computeIfAbsent(e.fromNodeId(), k -> new ArrayList<>()).add(e.toNodeId());
+            backward.computeIfAbsent(e.toNodeId(), k -> new ArrayList<>()).add(e.fromNodeId());
+        }
+        long depot = net.depot().nodeId();
+        Set<Long> fromDepot = reach(depot, forward);
+        Set<Long> toDepot = reach(depot, backward);
+        List<String> p = new ArrayList<>();
+        for (DirectedEdge e : net.edges().values()) {
+            if (!e.requiresService()) {
+                continue;
+            }
+            if (!fromDepot.contains(e.fromNodeId())) {
+                p.add("edge " + e.edgeId() + ": required but unreachable from the depot");
+            } else if (!toDepot.contains(e.toNodeId())) {
+                p.add("edge " + e.edgeId() + ": required but no route back to the depot");
+            }
+        }
+        return p;
+    }
+
+    private static Set<Long> reach(long start, Map<Long, List<Long>> adjacency) {
+        Set<Long> seen = new HashSet<>(List.of(start));
+        Deque<Long> todo = new ArrayDeque<>(List.of(start));
+        while (!todo.isEmpty()) {
+            for (Long n : adjacency.getOrDefault(todo.poll(), List.of())) {
+                if (seen.add(n)) {
+                    todo.add(n);
+                }
+            }
+        }
+        return seen;
     }
 
     public static List<String> checkFleet(FleetConfig fleet, StreetNetwork net) {

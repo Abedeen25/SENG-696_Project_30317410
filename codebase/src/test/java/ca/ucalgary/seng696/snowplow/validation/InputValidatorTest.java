@@ -60,6 +60,15 @@ class InputValidatorTest {
     }
 
     @Test
+    void requiredEdgeWithoutReturnToDepotRejected() {
+        // depot 1 -> 2 is required, but nothing leads back from node 2.
+        StreetNetwork n = new StreetNetwork("tiny", new Depot(1, 1),
+                List.of(new Node(1, -114.0, 51.0), new Node(2, -114.01, 51.0)), List.of(edge(1, 1, 2, null, 100)));
+        List<String> p = InputValidator.checkNetwork(n);
+        assertTrue(p.stream().anyMatch(s -> s.contains("no route back to the depot")), p::toString);
+    }
+
+    @Test
     void zeroSpeedRejected() {
         FleetConfig fleet = new FleetConfig(List.of(1L, 2L, 3L), 400, 0, 6.9, 600);
         List<String> p = InputValidator.checkFleet(fleet, net(List.of(edge(1, 1, 2, null, 100))));
