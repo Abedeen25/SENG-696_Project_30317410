@@ -1,0 +1,30 @@
+# Private checklist of remaining work
+REMAINING_WORK.md
+
+# Local toolchain installed by scripts/setup.sh (JDK, Maven, Maven repo, JADE source)
+.tools/
+
+# JADE jar placed by scripts/setup.sh
+lib/*.jar
+lib/JADE_VERSION
+
+# Build output
+target/
+
+# Run outputs (CSV logs, metrics, SQLite store, snapshots)
+output/
+*.db
+*.db-journal
+
+# IDE / OS
+.idea/
+*.iml
+.vscode/
+.classpath
+.project
+.settings/
+.DS_Store
+
+# Files JADE writes into the working directory at startup
+APDescription.txt
+MTPs-*.txt

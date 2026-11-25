@@ -1,0 +1,12 @@
+{
+ "formatVersion": 1,
+ "plowIds": [
+  1,
+  2,
+  3
+ ],
+ "capacityKg": 400.0,
+ "travelSpeedMps": 11.1,
+ "serviceSpeedMps": 6.9,
+ "refillSeconds": 600
+}

@@ -1,0 +1,140 @@
+package ca.ucalgary.seng696.snowplow.bootstrap;
+
+import java.io.IOException;
+import java.io.Reader;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.Map;
+import java.util.Properties;
+import java.util.TreeMap;
+
+/**
+ * Launch parameters (A2 &sect;1.2, NFR9): config/run.properties plus command-line overrides.
+ * The resolved values are recorded with every run so results can be reproduced.
+ */
+public final class RunConfiguration {
+
+    public static final Path DEFAULT_FILE = Path.of("config", "run.properties");
+
+    private final Properties props;
+    private Integer maxTicks;
+
+    private RunConfiguration(Properties props) {
+        this.props = props;
+    }
+
+    public static RunConfiguration load(Path file) throws IOException {
+        Properties p = new Properties();
+        try (Reader r = Files.newBufferedReader(file, StandardCharsets.UTF_8)) {
+            p.load(r);
+        }
+        return new RunConfiguration(p);
+    }
+
+    /** Parses CLI arguments; returns null when --help was requested. */
+    public static RunConfiguration fromArgs(String[] args) throws IOException {
+        Path file = DEFAULT_FILE;
+        for (int i = 0; i < args.length; i++) {
+            if (args[i].equals("--config") && i + 1 < args.length) {
+                file = Path.of(args[i + 1]);
+            }
+        }
+        RunConfiguration cfg = load(file);
+        for (int i = 0; i < args.length; i++) {
+            String a = args[i];
+            switch (a) {
+                case "--help", "-h" -> { return null; }
+                case "--config" -> i++;
+                case "--headless" -> cfg.set("ui.enabled", "false");
+                case "--rma" -> cfg.set("jade.rma", "true");
+                case "--sniffer" -> cfg.set("jade.sniffer", "true");
+                case "--verbose" -> {
+                    cfg.set("console.showTicks", "true");
+                    cfg.set("console.showPlatform", "true");
+                    cfg.set("console.showWeatherUpdates", "true");
+                }
+                case "--plows" -> cfg.set("input.fleet", "data/sample/fleet-" + need(args, ++i, a) + ".json");
+                case "--network" -> cfg.set("input.network", need(args, ++i, a));
+                case "--fleet" -> cfg.set("input.fleet", need(args, ++i, a));
+                case "--scenario" -> cfg.set("input.scenario", need(args, ++i, a));
+                case "--tick-ms" -> cfg.set("clock.tickWallMillis", need(args, ++i, a));
+                case "--port" -> cfg.set("jade.localPort", need(args, ++i, a));
+                case "--out" -> cfg.set("output.dir", need(args, ++i, a));
+                case "--snapshot" -> cfg.set("ui.snapshot", need(args, ++i, a));
+                case "--ticks" -> cfg.maxTicks = Integer.parseInt(need(args, ++i, a));
+                case "--set" -> {
+                    String kv = need(args, ++i, a);
+                    int eq = kv.indexOf('=');
+                    if (eq <= 0) {
+                        throw new IllegalArgumentException("--set expects key=value, got " + kv);
+                    }
+                    cfg.set(kv.substring(0, eq), kv.substring(eq + 1));
+                }
+                default -> throw new IllegalArgumentException("Unknown option: " + a + " (try --help)");
+            }
+        }
+        return cfg;
+    }
+
+    private static String need(String[] args, int i, String opt) {
+        if (i >= args.length) {
+            throw new IllegalArgumentException(opt + " needs a value");
+        }
+        return args[i];
+    }
+
+    public static String usage() {
+        return """
+                Usage: scripts/run.sh [options]
+                  --headless            no Swing monitor (console + CSV/SQLite only)
+                  --plows 3|6           use data/sample/fleet-<n>.json
+                  --network FILE        district network JSON
+                  --fleet FILE          fleet configuration JSON
+                  --scenario FILE       storm scenario JSON
+                  --ticks N             stop after N ticks (default: scenario horizon)
+                  --tick-ms N           wall-clock milliseconds per tick
+                  --rma                 also open the JADE RMA GUI
+                  --sniffer             also open the JADE Sniffer on all application agents
+                  --port N              JADE main-container port (default 1099)
+                  --out DIR             output directory (default output)
+                  --snapshot FILE.png   render the monitor to a PNG when the run ends (works headless)
+                  --verbose             also print ticks, weather updates and DF/AMS messages
+                  --config FILE         properties file (default config/run.properties)
+                  --set key=value       override any property
+                """;
+    }
+
+    public void set(String key, String value) {
+        props.setProperty(key, value);
+    }
+
+    public String get(String key) {
+        String v = props.getProperty(key);
+        if (v == null) {
+            throw new IllegalStateException("Missing configuration key: " + key);
+        }
+        return v.trim();
+    }
+
+    public int getInt(String key) { return Integer.parseInt(get(key)); }
+    public long getLong(String key) { return Long.parseLong(get(key)); }
+    public double getDouble(String key) { return Double.parseDouble(get(key)); }
+    public boolean getBool(String key) { return Boolean.parseBoolean(get(key)); }
+    public Path getPath(String key) { return Path.of(get(key)); }
+
+    /** Optional tick cap from --ticks; null means "run to the scenario horizon". */
+    public Integer maxTicks() { return maxTicks; }
+
+    public boolean uiEnabled() { return getBool("ui.enabled"); }
+
+    /** Sorted copy of all resolved values, recorded with the run. */
+    public Map<String, String> snapshot() {
+        Map<String, String> m = new TreeMap<>();
+        props.stringPropertyNames().forEach(k -> m.put(k, props.getProperty(k).trim()));
+        if (maxTicks != null) {
+            m.put("run.maxTicks", maxTicks.toString());
+        }
+        return m;
+    }
+}

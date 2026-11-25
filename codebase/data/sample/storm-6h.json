@@ -1,0 +1,83 @@
+{
+ "formatVersion": 1,
+ "name": "Six-hour storm with three disruptions",
+ "seed": 17,
+ "tickSeconds": 60,
+ "horizonTicks": 360,
+ "ticks": [
+  {
+   "tick": 0,
+   "snowfallCm": 0.0,
+   "forecastCm": 1.2
+  },
+  {
+   "tick": 10,
+   "snowfallCm": 0.2,
+   "forecastCm": 1.6
+  },
+  {
+   "tick": 20,
+   "snowfallCm": 0.4,
+   "forecastCm": 2.4
+  },
+  {
+   "tick": 45,
+   "snowfallCm": 0.6,
+   "forecastCm": 4.0
+  },
+  {
+   "tick": 90,
+   "snowfallCm": 0.6,
+   "forecastCm": 5.0,
+   "incidents": [
+    {
+     "occurrenceId": "occ-ice-1",
+     "edgeId": 15,
+     "category": "ICE",
+     "severity": "HIGH",
+     "detection": "PLOW_SENSOR",
+     "note": "black ice on central arterial"
+    }
+   ]
+  },
+  {
+   "tick": 150,
+   "snowfallCm": 0.5,
+   "forecastCm": 5.5,
+   "incidents": [
+    {
+     "occurrenceId": "occ-stall-1",
+     "edgeId": 4,
+     "category": "STALLED_VEHICLE",
+     "severity": "HIGH",
+     "detection": "OFFICIAL_FEED",
+     "note": "stalled bus blocking lane"
+    }
+   ]
+  },
+  {
+   "tick": 200,
+   "snowfallCm": 0.3,
+   "forecastCm": 5.5,
+   "breakdowns": [
+    2
+   ]
+  },
+  {
+   "tick": 240,
+   "snowfallCm": 0.1,
+   "forecastCm": 5.5,
+   "clearances": [
+    {
+     "occurrenceId": "occ-stall-1",
+     "edgeId": 4
+    }
+   ]
+  },
+  {
+   "tick": 300,
+   "snowfallCm": 0.0,
+   "forecastCm": 5.5
+  }
+ ]
+}

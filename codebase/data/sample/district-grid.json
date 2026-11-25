@@ -1,0 +1,1570 @@
+{
+ "formatVersion": 1,
+ "name": "Synthetic 5x5 grid district",
+ "source": "synthetic directed grid (A2 12.2 fallback); 400 m blocks near downtown Calgary",
+ "depot": {
+  "depotId": 1,
+  "nodeId": 1
+ },
+ "nodes": [
+  {
+   "nodeId": 1,
+   "lon": -114.09,
+   "lat": 51.04
+  },
+  {
+   "nodeId": 2,
+   "lon": -114.08429,
+   "lat": 51.04
+  },
+  {
+   "nodeId": 3,
+   "lon": -114.07858,
+   "lat": 51.04
+  },
+  {
+   "nodeId": 4,
+   "lon": -114.07287,
+   "lat": 51.04
+  },
+  {
+   "nodeId": 5,
+   "lon": -114.06716,
+   "lat": 51.04
+  },
+  {
+   "nodeId": 6,
+   "lon": -114.09,
+   "lat": 51.036407
+  },
+  {
+   "nodeId": 7,
+   "lon": -114.08429,
+   "lat": 51.036407
+  },
+  {
+   "nodeId": 8,
+   "lon": -114.07858,
+   "lat": 51.036407
+  },
+  {
+   "nodeId": 9,
+   "lon": -114.07287,
+   "lat": 51.036407
+  },
+  {
+   "nodeId": 10,
+   "lon": -114.06716,
+   "lat": 51.036407
+  },
+  {
+   "nodeId": 11,
+   "lon": -114.09,
+   "lat": 51.032814
+  },
+  {
+   "nodeId": 12,
+   "lon": -114.08429,
+   "lat": 51.032814
+  },
+  {
+   "nodeId": 13,
+   "lon": -114.07858,
+   "lat": 51.032814
+  },
+  {
+   "nodeId": 14,
+   "lon": -114.07287,
+   "lat": 51.032814
+  },
+  {
+   "nodeId": 15,
+   "lon": -114.06716,
+   "lat": 51.032814
+  },
+  {
+   "nodeId": 16,
+   "lon": -114.09,
+   "lat": 51.02922
+  },
+  {
+   "nodeId": 17,
+   "lon": -114.08429,
+   "lat": 51.02922
+  },
+  {
+   "nodeId": 18,
+   "lon": -114.07858,
+   "lat": 51.02922
+  },
+  {
+   "nodeId": 19,
+   "lon": -114.07287,
+   "lat": 51.02922
+  },
+  {
+   "nodeId": 20,
+   "lon": -114.06716,
+   "lat": 51.02922
+  },
+  {
+   "nodeId": 21,
+   "lon": -114.09,
+   "lat": 51.025627
+  },
+  {
+   "nodeId": 22,
+   "lon": -114.08429,
+   "lat": 51.025627
+  },
+  {
+   "nodeId": 23,
+   "lon": -114.07858,
+   "lat": 51.025627
+  },
+  {
+   "nodeId": 24,
+   "lon": -114.07287,
+   "lat": 51.025627
+  },
+  {
+   "nodeId": 25,
+   "lon": -114.06716,
+   "lat": 51.025627
+  }
+ ],
+ "edges": [
+  {
+   "edgeId": 1,
+   "from": 1,
+   "to": 2,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.04
+    ],
+    [
+     -114.08429,
+     51.04
+    ]
+   ],
+   "twin": 2
+  },
+  {
+   "edgeId": 2,
+   "from": 2,
+   "to": 1,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.04
+    ],
+    [
+     -114.09,
+     51.04
+    ]
+   ],
+   "twin": 1
+  },
+  {
+   "edgeId": 3,
+   "from": 2,
+   "to": 3,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.04
+    ],
+    [
+     -114.07858,
+     51.04
+    ]
+   ],
+   "twin": 4
+  },
+  {
+   "edgeId": 4,
+   "from": 3,
+   "to": 2,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.04
+    ],
+    [
+     -114.08429,
+     51.04
+    ]
+   ],
+   "twin": 3
+  },
+  {
+   "edgeId": 5,
+   "from": 3,
+   "to": 4,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.04
+    ],
+    [
+     -114.07287,
+     51.04
+    ]
+   ],
+   "twin": 6
+  },
+  {
+   "edgeId": 6,
+   "from": 4,
+   "to": 3,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.04
+    ],
+    [
+     -114.07858,
+     51.04
+    ]
+   ],
+   "twin": 5
+  },
+  {
+   "edgeId": 7,
+   "from": 4,
+   "to": 5,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.04
+    ],
+    [
+     -114.06716,
+     51.04
+    ]
+   ],
+   "twin": 8
+  },
+  {
+   "edgeId": 8,
+   "from": 5,
+   "to": 4,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.04
+    ],
+    [
+     -114.07287,
+     51.04
+    ]
+   ],
+   "twin": 7
+  },
+  {
+   "edgeId": 9,
+   "from": 6,
+   "to": 7,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.036407
+    ],
+    [
+     -114.08429,
+     51.036407
+    ]
+   ]
+  },
+  {
+   "edgeId": 10,
+   "from": 7,
+   "to": 8,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.036407
+    ],
+    [
+     -114.07858,
+     51.036407
+    ]
+   ]
+  },
+  {
+   "edgeId": 11,
+   "from": 8,
+   "to": 9,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.036407
+    ],
+    [
+     -114.07287,
+     51.036407
+    ]
+   ]
+  },
+  {
+   "edgeId": 12,
+   "from": 9,
+   "to": 10,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.036407
+    ],
+    [
+     -114.06716,
+     51.036407
+    ]
+   ]
+  },
+  {
+   "edgeId": 13,
+   "from": 11,
+   "to": 12,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.032814
+    ],
+    [
+     -114.08429,
+     51.032814
+    ]
+   ],
+   "twin": 14
+  },
+  {
+   "edgeId": 14,
+   "from": 12,
+   "to": 11,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.032814
+    ],
+    [
+     -114.09,
+     51.032814
+    ]
+   ],
+   "twin": 13
+  },
+  {
+   "edgeId": 15,
+   "from": 12,
+   "to": 13,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.032814
+    ],
+    [
+     -114.07858,
+     51.032814
+    ]
+   ],
+   "twin": 16
+  },
+  {
+   "edgeId": 16,
+   "from": 13,
+   "to": 12,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.032814
+    ],
+    [
+     -114.08429,
+     51.032814
+    ]
+   ],
+   "twin": 15
+  },
+  {
+   "edgeId": 17,
+   "from": 13,
+   "to": 14,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.032814
+    ],
+    [
+     -114.07287,
+     51.032814
+    ]
+   ],
+   "twin": 18
+  },
+  {
+   "edgeId": 18,
+   "from": 14,
+   "to": 13,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.032814
+    ],
+    [
+     -114.07858,
+     51.032814
+    ]
+   ],
+   "twin": 17
+  },
+  {
+   "edgeId": 19,
+   "from": 14,
+   "to": 15,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.032814
+    ],
+    [
+     -114.06716,
+     51.032814
+    ]
+   ],
+   "twin": 20
+  },
+  {
+   "edgeId": 20,
+   "from": 15,
+   "to": 14,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.032814
+    ],
+    [
+     -114.07287,
+     51.032814
+    ]
+   ],
+   "twin": 19
+  },
+  {
+   "edgeId": 21,
+   "from": 17,
+   "to": 16,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.02922
+    ],
+    [
+     -114.09,
+     51.02922
+    ]
+   ]
+  },
+  {
+   "edgeId": 22,
+   "from": 18,
+   "to": 17,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.02922
+    ],
+    [
+     -114.08429,
+     51.02922
+    ]
+   ]
+  },
+  {
+   "edgeId": 23,
+   "from": 19,
+   "to": 18,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.02922
+    ],
+    [
+     -114.07858,
+     51.02922
+    ]
+   ]
+  },
+  {
+   "edgeId": 24,
+   "from": 20,
+   "to": 19,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.02922
+    ],
+    [
+     -114.07287,
+     51.02922
+    ]
+   ]
+  },
+  {
+   "edgeId": 25,
+   "from": 21,
+   "to": 22,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.025627
+    ],
+    [
+     -114.08429,
+     51.025627
+    ]
+   ],
+   "twin": 26
+  },
+  {
+   "edgeId": 26,
+   "from": 22,
+   "to": 21,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.025627
+    ],
+    [
+     -114.09,
+     51.025627
+    ]
+   ],
+   "twin": 25
+  },
+  {
+   "edgeId": 27,
+   "from": 22,
+   "to": 23,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.025627
+    ],
+    [
+     -114.07858,
+     51.025627
+    ]
+   ],
+   "twin": 28
+  },
+  {
+   "edgeId": 28,
+   "from": 23,
+   "to": 22,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.025627
+    ],
+    [
+     -114.08429,
+     51.025627
+    ]
+   ],
+   "twin": 27
+  },
+  {
+   "edgeId": 29,
+   "from": 23,
+   "to": 24,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.025627
+    ],
+    [
+     -114.07287,
+     51.025627
+    ]
+   ],
+   "twin": 30
+  },
+  {
+   "edgeId": 30,
+   "from": 24,
+   "to": 23,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.025627
+    ],
+    [
+     -114.07858,
+     51.025627
+    ]
+   ],
+   "twin": 29
+  },
+  {
+   "edgeId": 31,
+   "from": 24,
+   "to": 25,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.025627
+    ],
+    [
+     -114.06716,
+     51.025627
+    ]
+   ],
+   "twin": 32
+  },
+  {
+   "edgeId": 32,
+   "from": 25,
+   "to": 24,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.025627
+    ],
+    [
+     -114.07287,
+     51.025627
+    ]
+   ],
+   "twin": 31
+  },
+  {
+   "edgeId": 33,
+   "from": 1,
+   "to": 6,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.04
+    ],
+    [
+     -114.09,
+     51.036407
+    ]
+   ],
+   "twin": 34
+  },
+  {
+   "edgeId": 34,
+   "from": 6,
+   "to": 1,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.036407
+    ],
+    [
+     -114.09,
+     51.04
+    ]
+   ],
+   "twin": 33
+  },
+  {
+   "edgeId": 35,
+   "from": 6,
+   "to": 11,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.036407
+    ],
+    [
+     -114.09,
+     51.032814
+    ]
+   ],
+   "twin": 36
+  },
+  {
+   "edgeId": 36,
+   "from": 11,
+   "to": 6,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.032814
+    ],
+    [
+     -114.09,
+     51.036407
+    ]
+   ],
+   "twin": 35
+  },
+  {
+   "edgeId": 37,
+   "from": 11,
+   "to": 16,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.032814
+    ],
+    [
+     -114.09,
+     51.02922
+    ]
+   ],
+   "twin": 38
+  },
+  {
+   "edgeId": 38,
+   "from": 16,
+   "to": 11,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.02922
+    ],
+    [
+     -114.09,
+     51.032814
+    ]
+   ],
+   "twin": 37
+  },
+  {
+   "edgeId": 39,
+   "from": 16,
+   "to": 21,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.02922
+    ],
+    [
+     -114.09,
+     51.025627
+    ]
+   ],
+   "twin": 40
+  },
+  {
+   "edgeId": 40,
+   "from": 21,
+   "to": 16,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.09,
+     51.025627
+    ],
+    [
+     -114.09,
+     51.02922
+    ]
+   ],
+   "twin": 39
+  },
+  {
+   "edgeId": 41,
+   "from": 2,
+   "to": 7,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.04
+    ],
+    [
+     -114.08429,
+     51.036407
+    ]
+   ],
+   "twin": 42
+  },
+  {
+   "edgeId": 42,
+   "from": 7,
+   "to": 2,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.036407
+    ],
+    [
+     -114.08429,
+     51.04
+    ]
+   ],
+   "twin": 41
+  },
+  {
+   "edgeId": 43,
+   "from": 7,
+   "to": 12,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.036407
+    ],
+    [
+     -114.08429,
+     51.032814
+    ]
+   ],
+   "twin": 44
+  },
+  {
+   "edgeId": 44,
+   "from": 12,
+   "to": 7,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.032814
+    ],
+    [
+     -114.08429,
+     51.036407
+    ]
+   ],
+   "twin": 43
+  },
+  {
+   "edgeId": 45,
+   "from": 12,
+   "to": 17,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.032814
+    ],
+    [
+     -114.08429,
+     51.02922
+    ]
+   ],
+   "twin": 46
+  },
+  {
+   "edgeId": 46,
+   "from": 17,
+   "to": 12,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.02922
+    ],
+    [
+     -114.08429,
+     51.032814
+    ]
+   ],
+   "twin": 45
+  },
+  {
+   "edgeId": 47,
+   "from": 17,
+   "to": 22,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.02922
+    ],
+    [
+     -114.08429,
+     51.025627
+    ]
+   ],
+   "twin": 48
+  },
+  {
+   "edgeId": 48,
+   "from": 22,
+   "to": 17,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.08429,
+     51.025627
+    ],
+    [
+     -114.08429,
+     51.02922
+    ]
+   ],
+   "twin": 47
+  },
+  {
+   "edgeId": 49,
+   "from": 3,
+   "to": 8,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.04
+    ],
+    [
+     -114.07858,
+     51.036407
+    ]
+   ],
+   "twin": 50
+  },
+  {
+   "edgeId": 50,
+   "from": 8,
+   "to": 3,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.036407
+    ],
+    [
+     -114.07858,
+     51.04
+    ]
+   ],
+   "twin": 49
+  },
+  {
+   "edgeId": 51,
+   "from": 8,
+   "to": 13,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.036407
+    ],
+    [
+     -114.07858,
+     51.032814
+    ]
+   ],
+   "twin": 52
+  },
+  {
+   "edgeId": 52,
+   "from": 13,
+   "to": 8,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.032814
+    ],
+    [
+     -114.07858,
+     51.036407
+    ]
+   ],
+   "twin": 51
+  },
+  {
+   "edgeId": 53,
+   "from": 13,
+   "to": 18,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.032814
+    ],
+    [
+     -114.07858,
+     51.02922
+    ]
+   ],
+   "twin": 54
+  },
+  {
+   "edgeId": 54,
+   "from": 18,
+   "to": 13,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.02922
+    ],
+    [
+     -114.07858,
+     51.032814
+    ]
+   ],
+   "twin": 53
+  },
+  {
+   "edgeId": 55,
+   "from": 18,
+   "to": 23,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.02922
+    ],
+    [
+     -114.07858,
+     51.025627
+    ]
+   ],
+   "twin": 56
+  },
+  {
+   "edgeId": 56,
+   "from": 23,
+   "to": 18,
+   "lengthM": 400.0,
+   "priority": 1,
+   "passes": 2,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07858,
+     51.025627
+    ],
+    [
+     -114.07858,
+     51.02922
+    ]
+   ],
+   "twin": 55
+  },
+  {
+   "edgeId": 57,
+   "from": 4,
+   "to": 9,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.04
+    ],
+    [
+     -114.07287,
+     51.036407
+    ]
+   ],
+   "twin": 58
+  },
+  {
+   "edgeId": 58,
+   "from": 9,
+   "to": 4,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.036407
+    ],
+    [
+     -114.07287,
+     51.04
+    ]
+   ],
+   "twin": 57
+  },
+  {
+   "edgeId": 59,
+   "from": 9,
+   "to": 14,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.036407
+    ],
+    [
+     -114.07287,
+     51.032814
+    ]
+   ],
+   "twin": 60
+  },
+  {
+   "edgeId": 60,
+   "from": 14,
+   "to": 9,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.032814
+    ],
+    [
+     -114.07287,
+     51.036407
+    ]
+   ],
+   "twin": 59
+  },
+  {
+   "edgeId": 61,
+   "from": 14,
+   "to": 19,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.032814
+    ],
+    [
+     -114.07287,
+     51.02922
+    ]
+   ],
+   "twin": 62
+  },
+  {
+   "edgeId": 62,
+   "from": 19,
+   "to": 14,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.02922
+    ],
+    [
+     -114.07287,
+     51.032814
+    ]
+   ],
+   "twin": 61
+  },
+  {
+   "edgeId": 63,
+   "from": 19,
+   "to": 24,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.02922
+    ],
+    [
+     -114.07287,
+     51.025627
+    ]
+   ],
+   "twin": 64
+  },
+  {
+   "edgeId": 64,
+   "from": 24,
+   "to": 19,
+   "lengthM": 400.0,
+   "priority": 3,
+   "passes": 0,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.07287,
+     51.025627
+    ],
+    [
+     -114.07287,
+     51.02922
+    ]
+   ],
+   "twin": 63
+  },
+  {
+   "edgeId": 65,
+   "from": 5,
+   "to": 10,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.04
+    ],
+    [
+     -114.06716,
+     51.036407
+    ]
+   ],
+   "twin": 66
+  },
+  {
+   "edgeId": 66,
+   "from": 10,
+   "to": 5,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.036407
+    ],
+    [
+     -114.06716,
+     51.04
+    ]
+   ],
+   "twin": 65
+  },
+  {
+   "edgeId": 67,
+   "from": 10,
+   "to": 15,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.036407
+    ],
+    [
+     -114.06716,
+     51.032814
+    ]
+   ],
+   "twin": 68
+  },
+  {
+   "edgeId": 68,
+   "from": 15,
+   "to": 10,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.032814
+    ],
+    [
+     -114.06716,
+     51.036407
+    ]
+   ],
+   "twin": 67
+  },
+  {
+   "edgeId": 69,
+   "from": 15,
+   "to": 20,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.032814
+    ],
+    [
+     -114.06716,
+     51.02922
+    ]
+   ],
+   "twin": 70
+  },
+  {
+   "edgeId": 70,
+   "from": 20,
+   "to": 15,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.02922
+    ],
+    [
+     -114.06716,
+     51.032814
+    ]
+   ],
+   "twin": 69
+  },
+  {
+   "edgeId": 71,
+   "from": 20,
+   "to": 25,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.02922
+    ],
+    [
+     -114.06716,
+     51.025627
+    ]
+   ],
+   "twin": 72
+  },
+  {
+   "edgeId": 72,
+   "from": 25,
+   "to": 20,
+   "lengthM": 400.0,
+   "priority": 2,
+   "passes": 1,
+   "saltKgPerPass": 24.0,
+   "geometry": [
+    [
+     -114.06716,
+     51.025627
+    ],
+    [
+     -114.06716,
+     51.02922
+    ]
+   ],
+   "twin": 71
+  }
+ ]
+}

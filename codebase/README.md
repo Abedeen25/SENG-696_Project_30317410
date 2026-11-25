@@ -1,0 +1,196 @@
+# Multi-Agent Snow Plowing Planner for Calgary — codebase
+
+Java 17 / JADE implementation of the system designed with the Gaia methodology in
+`../Assignments/SENG_696_Project_Proposal_Assignment_1.pdf` (A1, proposal) and
+`../Assignments/SENG_696_Project_Proposal_Assignment_2.pdf` (A2, detailed design).
+Section references such as "A2 §11.2" point into those documents.
+
+**Status:** initial scaffold. The platform, all five agent types, the shared environment,
+input loading/validation, logging and the live monitor work end to end. The algorithms
+(routing, auctions, execution, hazard scoring, repair) are stubs marked `TODO(A2 §…)`.
+
+## Quick start
+
+```bash
+cd codebase
+scripts/setup.sh                 # one time: JDK 17, Maven, JADE into .tools/ and lib/, then builds
+scripts/run.sh                   # run with the live monitor window
+scripts/run.sh --headless        # console + CSV + SQLite only
+scripts/run.sh --help            # all options
+```
+
+Run the tests:
+
+```bash
+source scripts/env.sh            # puts the project's JDK and Maven on PATH
+mvn test
+```
+
+Requirements: Linux or macOS, `bash`, `curl`, `git`, `python3` (only used by setup to read the
+JDK download metadata), internet access for the first setup. Nothing is installed outside
+`codebase/`: the JDK, Maven and the Maven repository live in `.tools/` (git-ignored).
+
+### About the JADE jar
+
+JADE is not on Maven Central, so `scripts/setup.sh` puts it at `lib/jade.jar`:
+
+1. If `lib/jade.jar` already exists it is used as is.
+2. Otherwise it tries the official JADE 4.6.0 jar from `jade.tilab.com`.
+3. If that site is unreachable, it builds JADE from the official source at
+   `gitlab.com/jade-project/jade` (version 4.5.3, pinned commit).
+
+`lib/JADE_VERSION` records which one was used. The agent, behaviour, protocol and content
+APIs used here are the same in 4.5.3 and 4.6.0. To use 4.6.0 exactly, download it from
+<https://jade.tilab.com>, copy its `jade.jar` to `lib/jade.jar`, write `4.6.0` into
+`lib/JADE_VERSION`, and rebuild.
+
+## What a run does today
+
+1. Loads and validates the three JSON inputs (`data/sample/`); invalid input is rejected
+   before any agent starts (A2 T1).
+2. Starts one JADE main container (platform `calgary`) and the agents, in order: `weather`;
+   `planner`, `hazard-monitor`, `plow-1..n`; `orchestrator`. Each registers its DF service.
+3. Waits until the Orchestrator and Hazard Monitor have subscribed to the weather feed.
+4. Runs the common clock (1 tick = 60 simulated s). Each tick:
+   - **Weather** adds scripted snowfall to the World and publishes one `WeatherAvailable`
+     INFORM per subscriber (FIPA Subscribe).
+   - **Orchestrator** opens `event-01` when the forecast reaches 2 cm, creates one service
+     demand per required pass, freezes a planning snapshot and sends `RequestPlan`
+     (FIPA Request with a `ComputePlan` action).
+   - **Planner** agrees, runs the (stub) builder and returns an explicit FAILURE, so nothing
+     is auctioned from a partial plan.
+   - **Hazard Monitor** receives the official incidents and clearances in the weather feed.
+   - **Plows** sit Idle at the depot with a full salt load; a scripted breakdown moves one to Failed.
+5. At the horizon, writes the outcome (currently `INCOMPLETE`, since nothing is plowed yet).
+
+## The monitor window
+
+The monitor (`ui/MonitorPanel`) shows what the agents are doing as it happens:
+
+- **Header:** simulated clock, the Orchestrator's event state, demands done / total, snow
+  fallen; Pause/Resume and a speed slider (ms per tick).
+- **Agents:** one row per agent with its Gaia role(s), current state, last decision and
+  message counts. Failed agents are shown in red.
+- **ACL messages:** every message delivered to an application agent, colour-coded by
+  performative. Select a row to see the full envelope and FIPA-SL content. Routine per-tick
+  weather updates and DF/AMS traffic are hidden by default (checkboxes).
+- **Decisions and lifecycle:** each autonomous decision with its reason.
+
+The monitor is one consumer of the same activity stream that writes the CSV log and the
+SQLite store, so the window and the logs always agree. `--snapshot out.png` renders the
+monitor to an image when the run ends, which works without a display (handy for reports).
+The JADE RMA and Sniffer are still available with `--rma` and `--sniffer`.
+
+## Outputs
+
+| File | Content |
+|---|---|
+| `output/<runId>/events.csv` | Append-only run log (A2 §10.4 LogRecord): every message, state change, decision |
+| `output/<runId>/metrics.txt` | Run identity, input hashes, seed, outcome, messages per protocol, configuration |
+| `output/snowplow.db` | SQLite: `simulation_run` and `log_record` tables for all runs |
+
+Runtime state stays in memory as the design requires (A2 §10.1). SQLite is an output index
+only, for querying and comparing runs, e.g.
+`sqlite3 output/snowplow.db "select run_id, outcome from simulation_run"`.
+
+## Configuration
+
+`config/run.properties` holds every launch parameter (A2 §1.2, NFR9): input files, tick
+pacing, forecast trigger, planning budget, protocol deadlines, hazard weights/thresholds.
+Override any key with `--set key=value`, or use the shortcuts in `--help`
+(`--plows 3|6`, `--ticks N`, `--tick-ms N`, `--scenario FILE`, …).
+
+## Input formats (A2 §10.6)
+
+All files are UTF-8 JSON with `"formatVersion": 1`.
+
+**Network** (`data/sample/district-grid.json`): a synthetic 5×5 directed grid (A2 §12.2
+fallback) with 72 directed edges, 56 of them required (72 pass demands).
+
+```json
+{ "formatVersion": 1, "name": "…",
+  "depot": { "depotId": 1, "nodeId": 1 },
+  "nodes": [ { "nodeId": 1, "lon": -114.09, "lat": 51.04 } ],
+  "edges": [ { "edgeId": 1, "from": 1, "to": 2, "twin": 2, "lengthM": 400.0,
+               "priority": 1, "passes": 2, "saltKgPerPass": 24.0,
+               "geometry": [[-114.09, 51.04], [-114.0843, 51.04]] } ] }
+```
+
+`twin` is optional and must be reciprocal. `priority` is 1–3. `passes: 0` marks a connector
+that is never serviced.
+
+**Fleet** (`fleet-3.json`, `fleet-6.json`):
+`{ "formatVersion": 1, "plowIds": [1,2,3], "capacityKg": 400, "travelSpeedMps": 11.1, "serviceSpeedMps": 6.9, "refillSeconds": 600 }`
+
+**Scenario** (`storm-6h.json`): `seed`, `tickSeconds`, `horizonTicks`, and sparse `ticks`
+entries. A tick without an entry has zero snowfall and keeps the previous forecast.
+
+```json
+{ "tick": 150, "snowfallCm": 0.5, "forecastCm": 5.5,
+  "incidents":  [ { "occurrenceId": "occ-stall-1", "edgeId": 4, "category": "STALLED_VEHICLE",
+                    "severity": "HIGH", "detection": "OFFICIAL_FEED", "note": "…" } ],
+  "clearances": [ { "occurrenceId": "occ-stall-1", "edgeId": 4 } ],
+  "breakdowns": [ 2 ] }
+```
+
+`category` is `ICE | COLLISION | STALLED_VEHICLE | OBSTRUCTION`; `severity` is
+`LOW | MODERATE | HIGH | CRITICAL`; `detection` is `OFFICIAL_FEED` (published by Weather) or
+`PLOW_SENSOR` (sensed by a Plow on that edge).
+
+## Layout
+
+```
+codebase/
+  config/run.properties        launch parameters
+  data/sample/                 network, 3/6-plow fleets, 6-hour storm
+  scripts/setup.sh run.sh env.sh
+  src/main/java/ca/ucalgary/seng696/snowplow/
+    bootstrap/    Main, RunConfiguration, AgentLauncher, RunContext
+    agents/       SnowAgent (common pipeline) + the five agent types
+    behaviours/   protocol sessions (Subscribe, Request, Contract Net, Propose, streams), tick dispatch
+    ontology/     SnowOntology-v1 (BeanOntology) and vocabulary
+    domain/       network, fleet, scenario, demand, packages, assignments, hazards
+    environment/  World, WorldSnapshot, CoverageLedger, RouteBoard, EdgeSnowState
+    planning/     GreedyPackageBuilder, ShortestPaths, PlanningDeadline   (stubs)
+    validation/   InputValidator, IndependentPlanValidator (stub), ValidationReport
+    simulation/   ClockService, ScenarioReader, TickNotice, ExperimentRunner (stub)
+    io/           InputLoader, EventLogWriter (CSV), SqliteRunStore, MetricsWriter
+    monitoring/   ActivityBus + sinks, ObservedMessageQueue (captures delivered ACL)
+    ui/           MonitorPanel, MonitorFrame
+  src/main/resources/db/schema.sql
+  src/test/java/…              codec round-trip, input validation, scenario replay, platform smoke test
+```
+
+## Gaia model to code
+
+| Gaia role (A2 Table 4) | Agent class | DF service |
+|---|---|---|
+| EventCoordinator, HazardReviewer | `agents/OrchestratorAgent` | `snow-coordination` |
+| RoutePlanner | `agents/RoutePlannerAgent` | `route-planning` |
+| PlowOperator (×3 or ×6) | `agents/PlowAgent` | `plowing` |
+| HazardAggregator | `agents/HazardMonitorAgent` | `hazard-monitoring` |
+| WeatherProvider | `agents/WeatherAgent` | `weather-feed` |
+
+| Protocol (A2 Table 8) | FIPA / protocol name | Initiator side | Responder side | Status |
+|---|---|---|---|---|
+| WeatherUpdate | `fipa-subscribe` | `WeatherSubscriber` (O, H) | `WeatherPublisher` (W) | working |
+| RequestPlan | `fipa-request` | `PlanRequestBehaviour` (O) | `PlanRequestResponder` (R) | conversation works; planner stub |
+| AllocateRoutes | `fipa-contract-net` | `PackageAuctionBehaviour` (O) | `PackageBidResponder` (P) | stub (Plows refuse) |
+| ReportProgress | `snow-progress-v1` | Plow (TODO) | `StreamReceiver` (O) | receiver only |
+| ReportHazard | `snow-observation-v1` | Plow (TODO) | `StreamReceiver` (H) | receiver only |
+| ReviewHazard | `fipa-propose` | Monitor (TODO) | `HazardReviewBehaviour` (O) | stub (rejects) |
+
+## Implementation notes
+
+- **Message capture.** JADE makes `Agent.send` final, so each agent installs an
+  `ObservedMessageQueue` (via `Agent.createMessageQueue()`) that reports every delivered
+  message to the activity stream. Protocol behaviours are unchanged.
+- **Clock.** The clock is a runtime service, not an agent. Ticks reach agents through JADE's
+  object-to-agent (O2A) queue, so they add no ACL traffic to the Sniffer trace.
+- **Ontology encoding.** FIPA-SL encodes predicate arguments by position, so an empty slot
+  cannot precede a filled one. Each predicate therefore carries one concept whose slots are
+  encoded by name, e.g. `(WeatherAvailable (WeatherReport :runId … :incidentList …))`. A2
+  Listing 2 shows named slots directly on the predicate, which JADE's SL codec does not produce.
+- **Agent construction.** Agents are constructed by `AgentLauncher` and handed to JADE with
+  `acceptNewAgent`, so each one receives its `RunContext` (World access, configuration,
+  activity bus) through the constructor.
