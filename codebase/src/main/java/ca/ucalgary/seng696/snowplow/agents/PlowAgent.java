@@ -2,6 +2,7 @@ package ca.ucalgary.seng696.snowplow.agents;
 
 import ca.ucalgary.seng696.snowplow.behaviours.PackageBidResponder;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
+import ca.ucalgary.seng696.snowplow.domain.PlowState;
 import ca.ucalgary.seng696.snowplow.domain.PlowStatus;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import ca.ucalgary.seng696.snowplow.simulation.TickNotice;
@@ -56,6 +57,8 @@ public class PlowAgent extends SnowAgent {
     }
 
     private void showState() {
+        // Physical state into World (this Plow is its only writer), then the visible state text.
+        ctx.world().reportPlow(PlowState.atNode(plowId, status, ctx.world().network().depot().nodeId(), saltKg));
         String where = status == PlowStatus.FAILED ? "stopped" : "at depot";
         state(String.format("%s · %s · salt %.0f/%.0f kg", label(status), where, saltKg,
                 ctx.inputs().fleet().capacityKg()));

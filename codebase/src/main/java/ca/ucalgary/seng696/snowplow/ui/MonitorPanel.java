@@ -19,6 +19,7 @@ import javax.swing.JProgressBar;
 import javax.swing.JScrollPane;
 import javax.swing.JSlider;
 import javax.swing.JSplitPane;
+import javax.swing.JTabbedPane;
 import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JToggleButton;
@@ -79,6 +80,11 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     private final JTable messageTable;
     private final JTable decisionTable;
     private final JTextArea detail = new JTextArea();
+    private final DistrictMapView map;
+    private final RouteBoardTableModel routes;
+    private final JTable routeTable;
+    private final JLabel routesTitle = new JLabel();
+    private final JTabbedPane tabs = new JTabbedPane();
 
     private final JLabel clockValue = value("–");
     private final JLabel eventValue = value("Monitoring");
@@ -171,14 +177,40 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         detail.setText("Select a message to see its full envelope and FIPA-SL content.");
 
         JSplitPane messagePane = new JSplitPane(JSplitPane.VERTICAL_SPLIT,
-                titled("ACL messages", new JScrollPane(messageTable)),
+                titled("ACL messages", scroll(messageTable)),
                 titled("Message detail", new JScrollPane(detail)));
         messagePane.setResizeWeight(0.75);
-        JSplitPane lower = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, messagePane,
-                titled("Decisions and lifecycle", new JScrollPane(decisionTable)));
-        lower.setResizeWeight(0.6);
-        JScrollPane agentScroll = new JScrollPane(agentTable);
-        agentScroll.setPreferredSize(new Dimension(1200, 28 + 18 * ctx.agentNames().size()));
+
+        // District map + route board: selecting a package draws its route on the map.
+        map = new DistrictMapView(ctx.world().network(), ctx.world());
+        routes = new RouteBoardTableModel(ctx.world().network());
+        routeTable = new JTable(routes);
+        routeTable.setFillsViewportHeight(true);
+        routeTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
+        widths(routeTable, 120, 45, 55, 50, 90, 70, 70, 80, 80);
+        routeTable.getSelectionModel().addListSelectionListener(ev -> {
+            if (!ev.getValueIsAdjusting()) {
+                int row = routeTable.getSelectedRow();
+                map.setSelectedPackage(row < 0 ? null : routes.row(routeTable.convertRowIndexToModel(row)));
+            }
+        });
+        routesTitle.setText("Route board \u2014 no plan yet");
+        JPanel routePanel = new JPanel(new BorderLayout(0, 2));
+        routePanel.add(routesTitle, BorderLayout.NORTH);
+        routePanel.add(scroll(routeTable), BorderLayout.CENTER);
+        JSplitPane mapPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, map, routePanel);
+        mapPane.setResizeWeight(0.78);
+        mapPane.setBorder(BorderFactory.createEmptyBorder(4, 4, 4, 4));
+
+        tabs.addTab("District map", mapPane);
+        tabs.addTab("ACL messages", messagePane);
+        JSplitPane lower = new JSplitPane(JSplitPane.HORIZONTAL_SPLIT, tabs,
+                titled("Decisions and lifecycle", scroll(decisionTable)));
+        lower.setResizeWeight(0.62);
+        JScrollPane agentScroll = scroll(agentTable);
+        Dimension agentSize = new Dimension(1200, 30 + 18 * ctx.agentNames().size());
+        agentScroll.setPreferredSize(agentSize);
+        agentScroll.setMinimumSize(new Dimension(200, agentSize.height)); // never squeezed by the map
         JSplitPane center = new JSplitPane(JSplitPane.VERTICAL_SPLIT, titled("Agents", agentScroll), lower);
         center.setResizeWeight(0.0);
 
@@ -268,9 +300,14 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
                 demandValue.setText(ctx.world().ledger().completedCount() + " / " + ctx.world().ledger().size());
                 snowValue.setText(String.format("%.1f cm", ctx.world().totalSnowfallCm()));
                 updateBoard();
+                refreshRoutes();
+                map.repaint();
             }
             case AGENT_STATE -> {
                 agents.setState(e.agent(), e.summary());
+                if (e.agent() != null && e.agent().startsWith(SnowVocabulary.PLOW_PREFIX)) {
+                    map.repaint();
+                }
                 if (SnowVocabulary.AGENT_ORCHESTRATOR.equals(e.agent())) {
                     eventValue.setText(e.summary());
                 }
@@ -285,10 +322,35 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
             }
             case DECISION, LIFECYCLE, ERROR -> {
                 agents.setLastActivity(e.agent(), e.summary());
+                if (SnowVocabulary.AGENT_ORCHESTRATOR.equals(e.agent())) {
+                    updateBoard();
+                    refreshRoutes(); // a new plan may have been published
+                }
                 decisions.add(e);
                 if (follow.isSelected()) {
                     scrollToEnd(decisionTable);
                 }
+            }
+        }
+    }
+
+    /** Pulls the route board into the table; selects the first package of a new plan. */
+    private void refreshRoutes() {
+        String keep = map.selectedPackage() == null ? null : map.selectedPackage().packageId();
+        boolean newPlan = routes.refresh(ctx.world().routeBoard());
+        routesTitle.setText("Route board \u2014 " + routes.planLabel()
+                + (routes.getRowCount() > 0 ? "  \u00b7  select a package to draw its route" : ""));
+        if (newPlan) {
+            int select = 0;
+            for (int i = 0; i < routes.getRowCount(); i++) {
+                if (routes.row(i).packageId().equals(keep)) {
+                    select = i;
+                }
+            }
+            if (routes.getRowCount() > 0) {
+                routeTable.setRowSelectionInterval(select, select);
+            } else {
+                map.setSelectedPackage(null);
             }
         }
     }
@@ -315,30 +377,47 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     }
 
     /**
-     * Renders the panel off-screen to a PNG (works without a display). Pending UI updates are
-     * flushed first so the image matches the log.
+     * Renders the panel off-screen to PNGs (works without a display), one per tab:
+     * {@code name.png} shows the district map, {@code name-messages.png} the ACL messages.
+     * Pending UI updates are flushed first so the images match the log.
+     *
+     * @return the files written
      */
-    public void writeSnapshot(Path png, int width, int height) throws Exception {
+    public List<Path> writeSnapshot(Path png, int width, int height) throws Exception {
         SwingUtilities.invokeAndWait(() -> { }); // drain queued updates
+        String name = png.getFileName().toString().replaceFirst("\\.png$", "");
+        Path dir = png.toAbsolutePath().getParent();
+        List<Path> written = new java.util.ArrayList<>();
         Exception[] failure = new Exception[1];
         SwingUtilities.invokeAndWait(() -> {
+            int before = tabs.getSelectedIndex();
             try {
-                setSize(width, height);
-                layoutTree(this);
-                BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
-                Graphics2D g = img.createGraphics();
-                g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
-                printAll(g);
-                g.dispose();
-                Files.createDirectories(png.toAbsolutePath().getParent());
-                ImageIO.write(img, "png", png.toFile());
+                Files.createDirectories(dir);
+                for (int i = 0; i < tabs.getTabCount(); i++) {
+                    tabs.setSelectedIndex(i);
+                    setSize(width, height);
+                    layoutTree(this);
+                    BufferedImage img = new BufferedImage(width, height, BufferedImage.TYPE_INT_RGB);
+                    Graphics2D g = img.createGraphics();
+                    g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
+                    printAll(g);
+                    g.dispose();
+                    Path out = i == 0 ? dir.resolve(name + ".png") : dir.resolve(name + "-"
+                            + tabs.getTitleAt(i).toLowerCase().replaceAll("[^a-z]+", "-").replaceAll("^-|-$", "")
+                            .replace("acl-", "") + ".png");
+                    ImageIO.write(img, "png", out.toFile());
+                    written.add(out);
+                }
             } catch (Exception e) {
                 failure[0] = e;
+            } finally {
+                tabs.setSelectedIndex(before);
             }
         });
         if (failure[0] != null) {
             throw failure[0];
         }
+        return written;
     }
 
     private static void layoutTree(Component c) {
@@ -394,6 +473,13 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         if (last >= 0) {
             table.scrollRectToVisible(table.getCellRect(last, 0, true));
         }
+    }
+
+    /** Scroll pane with the column header attached up front (also when rendered off-screen). */
+    private static JScrollPane scroll(JTable table) {
+        JScrollPane sp = new JScrollPane(table);
+        sp.setColumnHeaderView(table.getTableHeader());
+        return sp;
     }
 
     private static void widths(JTable t, int... w) {

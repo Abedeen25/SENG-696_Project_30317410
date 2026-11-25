@@ -15,7 +15,7 @@ hazard scoring and plan repair are still stubs marked `TODO(A2 §…)`.
 ```bash
 cd codebase
 scripts/setup.sh                 # one time: JDK 17, Maven, JADE into .tools/ and lib/, then builds
-scripts/run.sh                   # run with the live monitor window
+scripts/run.sh                   # run with the GUI (see "The GUI" below)
 scripts/run.sh --headless        # console + CSV + SQLite only
 scripts/run.sh --help            # all options
 ```
@@ -68,7 +68,32 @@ APIs used here are the same in 4.5.3 and 4.6.0. To use 4.6.0 exactly, download i
    - **Plows** sit Idle at the depot with a full salt load; a scripted breakdown moves one to Failed.
 5. At the horizon, writes the outcome (currently `INCOMPLETE`, since nothing is plowed yet).
 
-## The monitor window
+## The GUI (monitor window)
+
+### Running it
+
+```bash
+cd codebase
+scripts/run.sh                    # opens the window; the run starts as soon as the agents are up
+scripts/run.sh --plows 6          # same with the 6-plow fleet
+scripts/run.sh --tick-ms 50       # faster clock (default 200 ms per tick; also adjustable in the window)
+```
+
+The window stays open after the run finishes; close it to exit. Closing it during a run
+stops the clock early, and the logs and metrics are still written.
+
+**Where to run it.** The window needs a desktop display:
+
+- **System terminal** (e.g. GNOME Terminal): works directly.
+- **VS Code installed as a Flatpak** (your setup): its built-in terminal is sandboxed and
+  has no display. `run.sh` detects this and relaunches itself on the host desktop through
+  `flatpak-spawn --host`, so the window still opens. If that is not allowed on your system,
+  run the same command from a system terminal instead. To turn the relaunch off, set
+  `SNOWPLOW_NO_HOST_RELAUNCH=1`.
+- **No display at all** (SSH, CI): the run continues headless. `--snapshot file.png` still
+  renders the GUI to images (see below).
+
+### What it shows
 
 The monitor (`ui/MonitorPanel`) shows what the agents are doing as it happens:
 
@@ -76,15 +101,27 @@ The monitor (`ui/MonitorPanel`) shows what the agents are doing as it happens:
   board (plan, packages, awarded), snow fallen; Pause/Resume and a speed slider (ms per tick).
 - **Agents:** one row per agent with its Gaia role(s), current state, last decision and
   message counts. Failed agents are shown in red.
-- **ACL messages:** every message delivered to an application agent, colour-coded by
+- **District map** tab (`ui/DistrictMapView`): every directed street, drawn as one lane per
+  direction (a one-way street is a single lane with an arrow). Line darkness and width show the
+  priority class. The map also shows the depot, the Plows at their current node (a failed
+  Plow is a red ✕ marker with a label), streets whose passes are all done (green ✓) and blocked
+  streets (red dashed ✕). Hover a street or Plow for its details.
+- **Route board** (below the map): one row per package of the current plan, with class,
+  passes, steps, distance, deadhead share, salt, status and holder. Selecting a row draws that
+  package's route on the map: service passes are solid blue, deadhead travel is dashed blue.
+  The first package is selected when a plan arrives.
+- **ACL messages** tab: every message delivered to an application agent, colour-coded by
   performative. Select a row to see the full envelope and FIPA-SL content. Routine per-tick
   weather updates and DF/AMS traffic are hidden by default (checkboxes).
 - **Decisions and lifecycle:** each autonomous decision with its reason.
 
 The monitor is one consumer of the same activity stream that writes the CSV log and the
-SQLite store, so the window and the logs always agree. `--snapshot out.png` renders the
-monitor to an image when the run ends, which works without a display (handy for reports).
-The JADE RMA and Sniffer are still available with `--rma` and `--sniffer`.
+SQLite store, so the window and the logs always agree. Plow positions come from the
+`PlowState` each Plow publishes into the World; only that Plow writes its own entry.
+
+`--snapshot out.png` renders the monitor when the run ends, which works without a display
+(handy for reports). It writes `out.png` (district map tab) and `out-messages.png` (ACL messages
+tab). The JADE RMA and Sniffer are still available with `--rma` and `--sniffer`.
 
 ## Outputs
 
@@ -161,7 +198,7 @@ codebase/
     simulation/   ClockService, ScenarioReader, TickNotice, ExperimentRunner (stub)
     io/           InputLoader, EventLogWriter (CSV), SqliteRunStore, MetricsWriter
     monitoring/   ActivityBus + sinks, ObservedMessageQueue (captures delivered ACL)
-    ui/           MonitorPanel, MonitorFrame
+    ui/           MonitorPanel, MonitorFrame, DistrictMapView, RouteBoardTableModel, AgentTableModel
   src/main/resources/db/schema.sql
   src/test/java/…              codec, input validation, scenario replay, shortest paths, package
                                builder (incl. T4), validator mutations, platform smoke test

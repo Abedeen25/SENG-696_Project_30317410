@@ -151,8 +151,9 @@ public final class Main {
         bus.close();
         if (panel != null && !snapshot.isEmpty()) {
             try {
-                panel.writeSnapshot(Path.of(snapshot), 1500, 900);
-                System.out.println("Monitor snapshot written to " + snapshot);
+                for (Path written : panel.writeSnapshot(Path.of(snapshot), 1500, 950)) {
+                    System.out.println("Monitor snapshot written to " + written);
+                }
             } catch (Exception e) {
                 System.err.println("Cannot write monitor snapshot: " + e);
             }

@@ -1,6 +1,7 @@
 package ca.ucalgary.seng696.snowplow.environment;
 
 import ca.ucalgary.seng696.snowplow.domain.DirectedEdge;
+import ca.ucalgary.seng696.snowplow.domain.PlowState;
 import ca.ucalgary.seng696.snowplow.io.InputBundle;
 import ca.ucalgary.seng696.snowplow.domain.StreetNetwork;
 
@@ -9,6 +10,7 @@ import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
@@ -29,6 +31,7 @@ public final class World {
     private final RouteBoard routeBoard = new RouteBoard();
     private final Map<String, WorldSnapshot> snapshots = new ConcurrentHashMap<>();
     private final Set<Long> blockedEdges = new HashSet<>();
+    private final Map<Long, PlowState> plows = new TreeMap<>();
     private double totalSnowfallCm;
 
     public World(InputBundle inputs) {
@@ -71,6 +74,23 @@ public final class World {
 
     public synchronized double depthCm(long edgeId) {
         return snow.get(edgeId).depthCm();
+    }
+
+    // ---- Plow permission: publish its own physical state ----------------------------------
+
+    /** Called only by the Plow agent that owns {@code state.plowId()} (A2 Table 3). */
+    public synchronized void reportPlow(PlowState state) {
+        plows.put(state.plowId(), state);
+    }
+
+    /** Snapshot of every Plow's last published physical state, by plow id. */
+    public synchronized Map<Long, PlowState> plowStates() {
+        return Map.copyOf(plows);
+    }
+
+    /** Currently blocked edges (empty until hazard review applies BLOCK overrides). */
+    public synchronized Set<Long> blockedEdges() {
+        return Set.copyOf(blockedEdges);
     }
 
     // ---- Orchestrator permission: freeze planning snapshots --------------------------------

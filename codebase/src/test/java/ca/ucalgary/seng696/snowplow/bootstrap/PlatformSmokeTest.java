@@ -21,8 +21,9 @@ class PlatformSmokeTest {
     @Test
     void platformBootsAndAgentsConverse() throws IOException {
         Path out = Files.createTempDirectory("snowplow-smoke");
-        int code = Main.run(new String[]{"--headless", "--ticks", "25", "--tick-ms", "5", "--port", "1299",
-                "--out", out.toString()}, false);
+        Path png = out.resolve("monitor.png");
+        int code = Main.run(new String[]{"--headless", "--ticks", "40", "--tick-ms", "5", "--port", "1299",
+                "--out", out.toString(), "--snapshot", png.toString()}, false);
         assertEquals(0, code, "run exit code");
 
         Path csv;
@@ -31,6 +32,9 @@ class PlatformSmokeTest {
         }
         List<String> log = Files.readAllLines(csv);
         assertTrue(Files.exists(out.resolve("snowplow.db")), "SQLite store written");
+        // The monitor (district map + route board, and the ACL message tab) renders off-screen.
+        assertTrue(Files.size(png) > 10_000, "map snapshot rendered");
+        assertTrue(Files.size(out.resolve("monitor-messages.png")) > 10_000, "messages snapshot rendered");
 
         for (String agent : List.of("weather", "planner", "hazard-monitor", "plow-1", "plow-2", "plow-3", "orchestrator")) {
             assertTrue(contains(log, "LIFECYCLE," + agent + ",", "registered"), agent + " registered with DF");
