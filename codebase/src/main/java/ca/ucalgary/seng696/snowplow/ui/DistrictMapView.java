@@ -10,6 +10,7 @@ import ca.ucalgary.seng696.snowplow.domain.ServiceDemand;
 import ca.ucalgary.seng696.snowplow.domain.StepMode;
 import ca.ucalgary.seng696.snowplow.domain.StreetNetwork;
 import ca.ucalgary.seng696.snowplow.environment.World;
+import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 
 import javax.swing.JComponent;
 import javax.swing.ToolTipManager;
@@ -48,18 +49,33 @@ import java.util.Set;
  */
 final class DistrictMapView extends JComponent {
 
-    // Ink steps (reference palette chart chrome)
-    private static final Color SURFACE = Color.WHITE;
-    private static final Color INK = new Color(0x191919);
-    private static final Color INK_2 = new Color(0x666666);
-    private static final Color AXIS = new Color(0xc2c2c2);
-    private static final Color HAIRLINE = new Color(0xe7e7e7);
-    // Series slot 1 and reserved status colours
-    private static final Color ROUTE = new Color(0x257de0);
-    private static final Color GOOD = new Color(0x0aac23);
-    private static final Color CRITICAL = new Color(0xdc3c3d);
+    // Colour roles, refreshed from the current Theme before each paint.
+    private Color SURFACE;
+    private Color INK;
+    private Color INK_2;
+    private Color AXIS;
+    private Color HAIRLINE;
+    private Color ROUTE;
+    private Color GOOD;
+    private Color CRITICAL;
+
+    private void colors() {
+        Theme.Palette p = Theme.p();
+        SURFACE = p.surface();
+        INK = p.ink();
+        INK_2 = p.ink2();
+        AXIS = p.axis();
+        HAIRLINE = p.hairline();
+        ROUTE = p.ask();
+        GOOD = p.good();
+        CRITICAL = p.critical();
+    }
 
     private static final int MARGIN = 28;
+    private static final double PLOW_SIZE = 30;
+    private static final double PLOW_DX = 22;
+    private static final double PLOW_DY = 22;
+    private static final double PLOW_STEP = 33;
     private static final int LEGEND_H = 46;
     private static final double LANE_OFFSET = 3.5;
 
@@ -146,6 +162,7 @@ final class DistrictMapView extends JComponent {
 
     @Override
     protected void paintComponent(Graphics g0) {
+        colors();
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
@@ -238,28 +255,21 @@ final class DistrictMapView extends JComponent {
             }
             // TODO(UC-P2): draw Plows on an edge at offsetM once execution moves them.
         }
-        Font f = getFont().deriveFont(Font.BOLD, 10f);
         for (Map.Entry<Long, List<PlowState>> e : byNode.entrySet()) {
             Point2D base = at(network.node(e.getKey()));
             List<PlowState> list = e.getValue();
             for (int i = 0; i < list.size(); i++) {
                 PlowState p = list.get(i);
                 // Fan Plows sharing a node out along a short row below-right of it.
-                double x = base.getX() + 16 + i * 21;
-                double y = base.getY() + 16;
+                double x = base.getX() + PLOW_DX + i * PLOW_STEP;
+                double y = base.getY() + PLOW_DY;
                 boolean failed = p.status() == PlowStatus.FAILED;
-                Ellipse2D c = new Ellipse2D.Double(x - 9, y - 9, 18, 18);
-                g.setColor(failed ? CRITICAL : INK);
-                g.fill(c);
-                g.setColor(SURFACE);
-                g.setStroke(new BasicStroke(2));
-                g.draw(c);
-                g.setFont(f);
-                String t = failed ? "✕" : Long.toString(p.plowId());
-                FontMetrics fm = g.getFontMetrics();
-                g.drawString(t, (float) (x - fm.stringWidth(t) / 2.0), (float) (y + fm.getAscent() / 2.0 - 1));
+                AgentAvatar.paint(g, SnowVocabulary.plowName(p.plowId()), x, y, PLOW_SIZE,
+                        failed ? AgentAvatar.Activity.FAILED
+                                : p.status() == PlowStatus.IDLE ? AgentAvatar.Activity.IDLE : AgentAvatar.Activity.ACTIVE, 0);
                 if (failed) {
-                    label(g, "P" + p.plowId() + " failed", x - 9, y + 22, INK, false);
+                    label(g, "\u2715 plow-" + p.plowId() + " failed", x - PLOW_SIZE / 2, y + PLOW_SIZE / 2 + 14,
+                            CRITICAL, true);
                 }
             }
         }
@@ -301,11 +311,10 @@ final class DistrictMapView extends JComponent {
         g.setColor(INK);
         g.fill(new Rectangle2D.Double(x, y2 - 6, 12, 12));
         x = legendText(g, x + 18, y2, "Depot");
-        g.fill(new Ellipse2D.Double(x, y2 - 7, 14, 14));
-        x = legendText(g, x + 20, y2, "Plow (number)");
-        g.setColor(CRITICAL);
-        g.fill(new Ellipse2D.Double(x, y2 - 7, 14, 14));
-        x = legendText(g, x + 20, y2, "✕ Failed plow");
+        AgentAvatar.paint(g, "plow-1", x + 9, y2, 18, AgentAvatar.Activity.IDLE, 0);
+        x = legendText(g, x + 24, y2, "Plow");
+        AgentAvatar.paint(g, "plow-0", x + 9, y2, 18, AgentAvatar.Activity.FAILED, 0);
+        x = legendText(g, x + 24, y2, "\u2715 Failed plow");
         legendText(g, x + 8, y2, "·  hover for details");
     }
 
@@ -317,7 +326,7 @@ final class DistrictMapView extends JComponent {
     }
 
     private int legendText(Graphics2D g, int x, int y, String text) {
-        g.setFont(getFont().deriveFont(Font.PLAIN, 11f));
+        g.setFont(Theme.font(Font.PLAIN, 11f));
         g.setColor(INK_2);
         FontMetrics fm = g.getFontMetrics();
         g.drawString(text, x, y + fm.getAscent() / 2 - 1);
@@ -325,9 +334,9 @@ final class DistrictMapView extends JComponent {
     }
 
     private void label(Graphics2D g, String text, double x, double y, Color c, boolean bold) {
-        g.setFont(getFont().deriveFont(bold ? Font.BOLD : Font.PLAIN, 12f));
+        g.setFont(Theme.font(bold ? Font.BOLD : Font.PLAIN, 12f));
         FontMetrics fm = g.getFontMetrics();
-        g.setColor(new Color(255, 255, 255, 220)); // halo keeps text readable over streets
+        g.setColor(Theme.p().halo()); // halo keeps text readable over streets
         g.fill(new Rectangle2D.Double(x - 2, y - fm.getAscent(), fm.stringWidth(text) + 4, fm.getHeight()));
         g.setColor(c);
         g.drawString(text, (float) x, (float) y);
@@ -353,7 +362,7 @@ final class DistrictMapView extends JComponent {
         g.fill(p);
     }
 
-    private static void cross(Graphics2D g, Point2D p, Color c) {
+    private void cross(Graphics2D g, Point2D p, Color c) {
         g.setColor(SURFACE);
         g.fill(new Ellipse2D.Double(p.getX() - 7, p.getY() - 7, 14, 14));
         g.setColor(c);
@@ -378,7 +387,7 @@ final class DistrictMapView extends JComponent {
         };
     }
 
-    private static Color classColor(DirectedEdge e) {
+    private Color classColor(DirectedEdge e) {
         return switch (e.basePriority()) {
             case 1 -> INK;
             case 2 -> INK_2;
@@ -403,6 +412,7 @@ final class DistrictMapView extends JComponent {
 
     @Override
     public String getToolTipText(MouseEvent ev) {
+        colors();
         for (PlowState p : world.plowStates().values()) {
             // Plow markers are drawn next to their node; hit-test the same spot.
             if (p.currentNodeId() == null) {
@@ -413,7 +423,8 @@ final class DistrictMapView extends JComponent {
                     .sorted(java.util.Comparator.comparingLong(PlowState::plowId)).toList();
             int i = atNode.indexOf(p);
             Point2D base = at(network.node(p.currentNodeId()));
-            if (Math.hypot(ev.getX() - (base.getX() + 16 + i * 21), ev.getY() - (base.getY() + 16)) <= 10) {
+            if (Math.hypot(ev.getX() - (base.getX() + PLOW_DX + i * PLOW_STEP), ev.getY() - (base.getY() + PLOW_DY))
+                    <= PLOW_SIZE / 2) {
                 return String.format("<html><b>plow-%d</b><br>%s at node %d<br>salt %.0f kg</html>", p.plowId(),
                         p.status(), p.currentNodeId(), p.saltKg());
             }

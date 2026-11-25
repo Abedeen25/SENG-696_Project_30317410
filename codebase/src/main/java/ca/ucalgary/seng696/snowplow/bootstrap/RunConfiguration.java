@@ -62,6 +62,7 @@ public final class RunConfiguration {
                 case "--port" -> cfg.set("jade.localPort", need(args, ++i, a));
                 case "--out" -> cfg.set("output.dir", need(args, ++i, a));
                 case "--snapshot" -> cfg.set("ui.snapshot", need(args, ++i, a));
+                case "--dark" -> cfg.set("ui.theme", "dark");
                 case "--ticks" -> cfg.maxTicks = Integer.parseInt(need(args, ++i, a));
                 case "--set" -> {
                     String kv = need(args, ++i, a);
@@ -98,7 +99,8 @@ public final class RunConfiguration {
                   --sniffer             also open the JADE Sniffer on all application agents
                   --port N              JADE main-container port (default 1099)
                   --out DIR             output directory (default output)
-                  --snapshot FILE.png   render the monitor to a PNG when the run ends (works headless)
+                  --snapshot FILE.png   render the GUI to PNGs when the run ends (works headless)
+                  --dark                start the GUI in dark mode (toggle in the window)
                   --verbose             also print ticks, weather updates and DF/AMS messages
                   --config FILE         properties file (default config/run.properties)
                   --set key=value       override any property

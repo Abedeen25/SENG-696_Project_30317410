@@ -20,6 +20,8 @@
     <slf4j.version>2.0.16</slf4j.version>
     <commons-codec.version>1.17.1</commons-codec.version>
     <junit.version>5.11.3</junit.version>
+    <flatlaf.version>3.7</flatlaf.version>
+    <flatlaf-inter.version>4.0</flatlaf-inter.version>
   </properties>
 
   <dependencies>
@@ -51,6 +53,17 @@
       <groupId>org.xerial</groupId>
       <artifactId>sqlite-jdbc</artifactId>
       <version>${sqlite.version}</version>
+    </dependency>
+    <!-- Modern Swing look and feel (light/dark) and the Inter UI font -->
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf</artifactId>
+      <version>${flatlaf.version}</version>
+    </dependency>
+    <dependency>
+      <groupId>com.formdev</groupId>
+      <artifactId>flatlaf-fonts-inter</artifactId>
+      <version>${flatlaf-inter.version}</version>
     </dependency>
     <dependency>
       <groupId>org.slf4j</groupId>

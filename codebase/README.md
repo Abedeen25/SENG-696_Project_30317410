@@ -77,6 +77,7 @@ cd codebase
 scripts/run.sh                    # opens the window; the run starts as soon as the agents are up
 scripts/run.sh --plows 6          # same with the 6-plow fleet
 scripts/run.sh --tick-ms 50       # faster clock (default 200 ms per tick; also adjustable in the window)
+scripts/run.sh --dark             # start in dark mode (toggle in the window)
 ```
 
 The window stays open after the run finishes; close it to exit. Closing it during a run
@@ -95,33 +96,41 @@ stops the clock early, and the logs and metrics are still written.
 
 ### What it shows
 
-The monitor (`ui/MonitorPanel`) shows what the agents are doing as it happens:
+A modern Swing GUI ([FlatLaf](https://www.formdev.com/flatlaf/) look and feel, Inter font,
+light and dark themes) that shows the agents rather than describing them:
 
-- **Header:** simulated clock, the Orchestrator's event state, demands done / total, route
-  board (plan, packages, awarded), snow fallen; Pause/Resume and a speed slider (ms per tick).
-- **Agents:** one row per agent with its Gaia role(s), current state, last decision and
-  message counts. Failed agents are shown in red.
-- **District map** tab (`ui/DistrictMapView`): every directed street, drawn as one lane per
-  direction (a one-way street is a single lane with an arrow). Line darkness and width show the
-  priority class. The map also shows the depot, the Plows at their current node (a failed
-  Plow is a red ✕ marker with a label), streets whose passes are all done (green ✓) and blocked
-  streets (red dashed ✕). Hover a street or Plow for its details.
-- **Route board** (below the map): one row per package of the current plan, with class,
-  passes, steps, distance, deadhead share, salt, status and holder. Selecting a row draws that
-  package's route on the map: service passes are solid blue, deadhead travel is dashed blue.
-  The first package is selected when a plan arrives.
-- **ACL messages** tab: every message delivered to an application agent, colour-coded by
-  performative. Select a row to see the full envelope and FIPA-SL content. Routine per-tick
-  weather updates and DF/AMS traffic are hidden by default (checkboxes).
-- **Decisions and lifecycle:** each autonomous decision with its reason.
+- **Top bar:** Pause/Resume, a speed slider, and a ☾ Dark / ☀ Light toggle (`--dark` starts dark).
+- **Figure tiles:** simulated time (with run progress), snow-event state, passes done (progress
+  bar), route plan, fleet health (turns red with ✕ when a plow fails) and snow fallen.
+- **Agents (left):** one card per agent with its **avatar**, a status ring (blue = active,
+  grey = idle, red ✕ = failed), a state chip, ↑ sent / ↓ received message counters and its
+  latest detail. Cards glow when the agent sends or receives a message.
+- **Live network tab:** the agent society laid out like the acquaintance model (A2 Figure 2):
+  Orchestrator in the centre, Weather / Planner / Hazard Monitor above, Plows below. Every
+  ACL message **flies along its link** as a dot: blue = asking (request, cfp, subscribe,
+  propose), aqua = answering (inform, agree, accept), red ✕ = refuse / failure. Important
+  messages show a short label (e.g. `request ComputePlan`). The number on each link counts
+  its messages and the link thickens with traffic.
+- **District map tab:** directed streets (one lane per direction, darker and thicker = higher
+  priority), the depot, the plows as avatars at their position, serviced (✓) and blocked (✕)
+  streets, and the route of the package selected in the **route board** below it (solid =
+  plowing, dashed = deadhead). Hover streets and plows for details.
+- **Message log tab:** the full ACL message table with filters, and the complete envelope and
+  FIPA-SL content of the selected message (the textual detail lives here).
+- **Activity (right):** a timeline of decisions, each with the deciding agent's avatar.
 
-The monitor is one consumer of the same activity stream that writes the CSV log and the
-SQLite store, so the window and the logs always agree. Plow positions come from the
-`PlowState` each Plow publishes into the World; only that Plow writes its own entry.
+Avatars are vector drawings (`ui/AgentAvatar`): a hub for the Orchestrator, a route pin for
+the Route Planner, a radar for the Hazard Monitor, a snow cloud for Weather, and a plow truck
+with its number for each Plow. They need no image files and scale to any size.
 
-`--snapshot out.png` renders the monitor when the run ends, which works without a display
-(handy for reports). It writes `out.png` (district map tab) and `out-messages.png` (ACL messages
-tab). The JADE RMA and Sniffer are still available with `--rma` and `--sniffer`.
+The GUI is one consumer of the same activity stream that writes the CSV log and the SQLite
+store, so the window and the logs always agree. Plow positions come from the `PlowState`
+each Plow publishes into the World; only that Plow writes its own entry.
+
+`--snapshot out.png` renders the GUI when the run ends, which works without a display
+(handy for reports). It writes `out.png` (live network), `out-map.png` (district map) and
+`out-messages.png` (message log). The JADE RMA and Sniffer are still available with `--rma`
+and `--sniffer`.
 
 ## Outputs
 
@@ -198,7 +207,8 @@ codebase/
     simulation/   ClockService, ScenarioReader, TickNotice, ExperimentRunner (stub)
     io/           InputLoader, EventLogWriter (CSV), SqliteRunStore, MetricsWriter
     monitoring/   ActivityBus + sinks, ObservedMessageQueue (captures delivered ACL)
-    ui/           MonitorPanel, MonitorFrame, DistrictMapView, RouteBoardTableModel, AgentTableModel
+    ui/           MonitorPanel, MonitorFrame, Theme, AgentAvatar, AgentCard, AgentNetworkView,
+                  ActivityFeed, KpiTile, DistrictMapView, RouteBoardTableModel
   src/main/resources/db/schema.sql
   src/test/java/…              codec, input validation, scenario replay, shortest paths, package
                                builder (incl. T4), validator mutations, platform smoke test

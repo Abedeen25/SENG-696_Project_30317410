@@ -151,7 +151,7 @@ public final class Main {
         bus.close();
         if (panel != null && !snapshot.isEmpty()) {
             try {
-                for (Path written : panel.writeSnapshot(Path.of(snapshot), 1500, 950)) {
+                for (Path written : panel.writeSnapshot(Path.of(snapshot), 1600, 1000)) {
                     System.out.println("Monitor snapshot written to " + written);
                 }
             } catch (Exception e) {
