@@ -21,5 +21,10 @@ public final class EdgeSnowState {
         depthCm += cm;
     }
 
-    // TODO(A2 §10.5): clearing per completed pass, generation increment on threshold crossing, re-arming.
+    /** A completed pass leaves bare pavement (salted). */
+    void clear() {
+        depthCm = 0.0;
+    }
+
+    // TODO(A2 §10.5): generation increment on threshold crossing, re-arming.
 }

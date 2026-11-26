@@ -134,7 +134,7 @@ public final class Main {
         int lastTick = Math.max(clock.currentTick(), 0);
         bus.lifecycle("runtime", "run finished at tick " + lastTick + ": " + outcome);
         try {
-            MetricsWriter.write(runDir.resolve("metrics.txt"), runId, outcome, lastTick, inputs, cfg.snapshot(),
+            MetricsWriter.write(runDir.resolve("metrics.txt"), runId, outcome, lastTick, inputs, ctx.world(), cfg.snapshot(),
                     counter.snapshot());
             db.finishRun(runId, outcome, lastTick);
         } catch (Exception e) {

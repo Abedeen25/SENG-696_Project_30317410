@@ -82,7 +82,8 @@ public final class AgentAvatar {
             return Activity.FAILED;
         }
         if (state.startsWith("Idle") || state.startsWith("Waiting") || state.startsWith("Scenario ended")
-                || state.startsWith("Starting") || state.startsWith("Terminated")) {
+                || state.startsWith("Starting") || state.startsWith("Terminated") || state.startsWith("Closed")
+                || state.startsWith("Monitoring")) {
             return Activity.IDLE;
         }
         return Activity.ACTIVE;

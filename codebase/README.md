@@ -6,9 +6,11 @@ Java 17 / JADE implementation of the system designed with the Gaia methodology i
 Section references such as "A2 §11.2" point into those documents.
 
 **Status:** the platform, all five agent types, the shared environment, input loading and
-validation, logging and the live monitor work end to end, and the Route Planner builds and
-independently validates real depot-to-depot packages. Allocation (Contract Net), execution,
-hazard scoring and plan repair are still stubs marked `TODO(A2 §…)`.
+validation, logging and the live monitor work end to end. The Route Planner builds and
+independently validates depot-to-depot packages, the Orchestrator auctions them to the Plows
+with the Contract Net, and the Plows drive and plow them tick by tick until the event closes.
+Hazard scoring, plan repair after a failure, and new snow generations are still stubs marked
+`TODO(A2 §…)`.
 
 ## Quick start
 
@@ -63,10 +65,29 @@ APIs used here are the same in 4.5.3 and 4.6.0. To use 4.6.0 exactly, download i
      validator, and returns `PlanReady` with every package and step, or an explicit FAILURE.
      On the sample: 5 packages covering all 72 passes, built and validated in about 20 ms.
    - **Orchestrator** discards stale results and publishes the validated plan on the route
-     board; the event moves to Allocating (auctions are the next step).
+     board, then **auctions** the packages one at a time (FIPA Contract Net), class 1 first.
+     A lower class is announced only after every higher-class package is awarded (the award
+     gate, FR6).
+   - **Plows** answer each CFP with an honest bid (deadhead distance to the first pass, plus
+     a refill penalty when their salt is short) or refuse (busy, failed, stale plan). The
+     lowest bid wins; equal bids go to the lower Plow ID. The award is committed on the route
+     board, the winner gets accept-proposal, the others reject-proposal. A package nobody
+     can take waits until a Plow finishes (or the retry tick).
+   - **Plows** then drive their package with 60 s of budget per tick (a step that does not
+     fit carries over), check the route board and blocked edges before entering each street,
+     commit one receipt per completed pass in the World, use salt, refill at the depot when a
+     package needs more than is left, and stream a `ProgressRecorded` per pass to the
+     Orchestrator. Back at the depot they send the Contract Net's final `(done …)` result.
+   - **Orchestrator** reconciles the receipts, records when each priority class is complete
+     (T1, T2), and closes the event when every pass is done and every Plow is back.
+     On the sample with 3 plows: class 1 done at about tick 44, class 2 at about tick 78,
+     event closed at about tick 83.
    - **Hazard Monitor** receives the official incidents and clearances in the weather feed.
-   - **Plows** sit Idle at the depot with a full salt load; a scripted breakdown moves one to Failed.
-5. At the horizon, writes the outcome (currently `INCOMPLETE`, since nothing is plowed yet).
+   - A scripted breakdown moves a Plow to Failed; if it held a package, it reports FAILURE
+     with the unfinished passes (re-planning them is the next step).
+5. At the horizon, writes the outcome (`CLOSED`, or `INCOMPLETE` with the outstanding count)
+   and the metrics: coverage, T1/T2/T3, distance driven, deadhead ratio, award and completion
+   order.
 
 ## The GUI (monitor window)
 
@@ -101,7 +122,8 @@ light and dark themes) that shows the agents rather than describing them:
 
 - **Top bar:** Pause/Resume, a speed slider, and a ☾ Dark / ☀ Light toggle (`--dark` starts dark).
 - **Figure tiles:** simulated time (with run progress), snow-event state, passes done (progress
-  bar), route plan, fleet health (turns red with ✕ when a plow fails) and snow fallen.
+  bar), route plan (packages driving / done / queued), fleet health (turns red with ✕ when a
+  plow fails) and snow fallen.
 - **Agents (left):** one card per agent with its **avatar**, a status ring (blue = active,
   grey = idle, red ✕ = failed), a state chip, ↑ sent / ↓ received message counters and its
   latest detail. Cards glow when the agent sends or receives a message.
@@ -109,12 +131,16 @@ light and dark themes) that shows the agents rather than describing them:
   Orchestrator in the centre, Weather / Planner / Hazard Monitor above, Plows below. Every
   ACL message **flies along its link** as a dot: blue = asking (request, cfp, subscribe,
   propose), aqua = answering (inform, agree, accept), red ✕ = refuse / failure. Important
-  messages show a short label (e.g. `request ComputePlan`). The number on each link counts
-  its messages and the link thickens with traffic.
+  messages show a short label (e.g. `cfp ExecutePackage`, `propose BidOffered`); each
+  auction is visible as a fan of CFPs out to the plows and bids coming back. A green ring
+  around a plow fills as it completes the passes of its package. The number on each link
+  counts its messages and the link thickens with traffic.
 - **District map tab:** directed streets (one lane per direction, darker and thicker = higher
-  priority), the depot, the plows as avatars at their position, serviced (✓) and blocked (✕)
-  streets, and the route of the package selected in the **route board** below it (solid =
-  plowing, dashed = deadhead). Hover streets and plows for details.
+  priority), the depot, the plows as avatars **moving along the streets** they are driving,
+  streets turning green (✓) as their passes are done, blocked (✕) streets, and the route of
+  the package selected in the **route board** below it (solid = plowing, dashed = deadhead).
+  The route board shows each package's status (Open / Awarded / Completed), its holder and
+  passes done. Hover streets and plows for details.
 - **Message log tab:** the full ACL message table with filters, and the complete envelope and
   FIPA-SL content of the selected message (the textual detail lives here).
 - **Activity (right):** a timeline of decisions, each with the deciding agent's avatar.
@@ -147,7 +173,8 @@ only, for querying and comparing runs, e.g.
 ## Configuration
 
 `config/run.properties` holds every launch parameter (A2 §1.2, NFR9): input files, tick
-pacing, forecast trigger, planning budget, protocol deadlines, hazard weights/thresholds.
+pacing, forecast trigger, planning budget, protocol deadlines, auction retry ticks, bid refill
+penalty, hazard weights/thresholds.
 Override any key with `--set key=value`, or use the shortcuts in `--help`
 (`--plows 3|6`, `--ticks N`, `--tick-ms N`, `--scenario FILE`, …).
 
@@ -203,6 +230,8 @@ codebase/
     domain/       network, fleet, scenario, demand, packages, assignments, hazards
     environment/  World, WorldSnapshot, CoverageLedger, RouteBoard, EdgeSnowState
     planning/     GreedyPackageBuilder, ShortestPaths, PlanningDeadline, PlanResult
+    allocation/   AwardPolicy (auction order + award gate, winner selection)
+    execution/    RouteExecution (one package on a tick budget: residual time, entry guard)
     validation/   InputValidator, IndependentPlanValidator, ValidationReport
     simulation/   ClockService, ScenarioReader, TickNotice, ExperimentRunner (stub)
     io/           InputLoader, EventLogWriter (CSV), SqliteRunStore, MetricsWriter
@@ -211,7 +240,9 @@ codebase/
                   ActivityFeed, KpiTile, DistrictMapView, RouteBoardTableModel
   src/main/resources/db/schema.sql
   src/test/java/…              codec, input validation, scenario replay, shortest paths, package
-                               builder (incl. T4), validator mutations, platform smoke test
+                               builder (incl. T4), validator mutations, award policy (T5),
+                               route execution, route board + receipts (T6), platform smoke
+                               test (full event to closure)
 ```
 
 ## Gaia model to code
@@ -228,8 +259,8 @@ codebase/
 |---|---|---|---|---|
 | WeatherUpdate | `fipa-subscribe` | `WeatherSubscriber` (O, H) | `WeatherPublisher` (W) | working |
 | RequestPlan | `fipa-request` | `PlanRequestBehaviour` (O) | `PlanRequestResponder` (R) | working: validated plans |
-| AllocateRoutes | `fipa-contract-net` | `PackageAuctionBehaviour` (O) | `PackageBidResponder` (P) | stub (Plows refuse) |
-| ReportProgress | `snow-progress-v1` | Plow (TODO) | `StreamReceiver` (O) | receiver only |
+| AllocateRoutes | `fipa-contract-net` | `PackageAuctionBehaviour` (O) | `PackageBidResponder` (P) | working: bids, awards, result after depot return |
+| ReportProgress | `snow-progress-v1` | `PlowAgent` (P) | `StreamReceiver` (O) | working: one message per completed pass |
 | ReportHazard | `snow-observation-v1` | Plow (TODO) | `StreamReceiver` (H) | receiver only |
 | ReviewHazard | `fipa-propose` | Monitor (TODO) | `HazardReviewBehaviour` (O) | stub (rejects) |
 
@@ -244,6 +275,16 @@ codebase/
   cannot precede a filled one. Each predicate therefore carries one concept whose slots are
   encoded by name, e.g. `(WeatherAvailable (WeatherReport :runId … :incidentList …))`. A2
   Listing 2 shows named slots directly on the predicate, which JADE's SL codec does not produce.
+- **Long Contract Net sessions.** Each CFP gets its own single-session responder
+  (`SSResponderDispatcher` + `SSContractNetResponder`), so a Plow can refuse new CFPs while
+  its accepted session stays open. The accept state runs a behaviour that only finishes when
+  the Plow is back at the depot, and then sends `(done (action … (ExecutePackage …)))` as the
+  final result (A2 §6.1). The Orchestrator's `ContractNetInitiator` sets no reply-by on the
+  accept, so it waits for that result however long the route takes.
+- **Plow execution.** `PlowExecutionFSM` is a JADE `FSMBehaviour` with the states of A2
+  Figure 13. Each tick grants a 60 s slice tagged with its tick number; the states spend
+  slices, so ticks that arrive in a burst are still spent one at a time and receipts carry
+  the right tick. The movement itself is `execution/RouteExecution`, plain Java with unit tests.
 - **Agent construction.** Agents are constructed by `AgentLauncher` and handed to JADE with
   `acceptNewAgent`, so each one receives its `RunContext` (World access, configuration,
   activity bus) through the constructor.

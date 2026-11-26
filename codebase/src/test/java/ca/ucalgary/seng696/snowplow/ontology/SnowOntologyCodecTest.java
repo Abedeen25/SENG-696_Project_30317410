@@ -122,4 +122,49 @@ class SnowOntologyCodecTest {
         assertTrue(back.getPackages() == null || back.getPackages().isEmpty());
         assertEquals("PASS", back.getValidationStatus());
     }
+
+    @Test
+    void contractNetContentRoundTrips() throws Exception {
+        // CFP / accept-proposal: the action carries the whole package
+        StepInfo st = new StepInfo();
+        st.setSequence(1);
+        st.setEdgeId(13);
+        st.setDemandId("demand-13");
+        st.setMode("SERVICE");
+        PackageInfo info = new PackageInfo();
+        info.setPackageId("plan-01-pkg-01");
+        info.setPriority(1);
+        info.setSaltRequiredKg(24);
+        info.setDistanceM(900);
+        info.setSteps(List.of(st));
+        ExecutePackage ep = new ExecutePackage();
+        ep.header("run-01", "event-01", 24, 9, 1);
+        ep.setPackageId("plan-01-pkg-01");
+        ep.setPlanRevision(1);
+        ep.setAssignmentId("asg-001");
+        ep.setRoutePackage(info);
+        AID plow = new AID("plow-1@calgary", AID.ISGUID);
+        ExecutePackage back = assertInstanceOf(ExecutePackage.class,
+                assertInstanceOf(Action.class, roundTrip(new Action(plow, ep))).getAction());
+        assertEquals("asg-001", back.getAssignmentId());
+        assertEquals(1, back.getRoutePackage().getSteps().size());
+        assertEquals("demand-13", back.getRoutePackage().getSteps().get(0).getDemandId());
+
+        // PROPOSE: the bid
+        Bid bid = new Bid();
+        bid.setPlowId(2);
+        bid.setPackageId("plan-01-pkg-01");
+        bid.setPlanRevision(1);
+        bid.setCostM(2800);
+        bid.setRequiresRefill(true);
+        bid.setFeasible(true);
+        Bid b = assertInstanceOf(BidOffered.class, roundTrip(new BidOffered(bid))).getBid();
+        assertEquals(2, b.getPlowId());
+        assertEquals(2800, b.getCostM(), 1e-9);
+        assertTrue(b.isRequiresRefill());
+
+        // final result: (done (action …))
+        assertInstanceOf(jade.content.onto.basic.Done.class,
+                roundTrip(new jade.content.onto.basic.Done(new Action(plow, ep))));
+    }
 }

@@ -3,8 +3,9 @@ package ca.ucalgary.seng696.snowplow.ontology;
 import jade.content.AgentAction;
 
 /**
- * AllocateRoutes CFP action (A2 Table 9).
- * TODO(A2 &sect;11.3): add the ordered step list as a concept aggregate.
+ * AllocateRoutes action (A2 Table 9). The CFP carries the whole validated package so a Plow can
+ * check capacity and reachability and later execute it; the accept-proposal repeats the action
+ * with the committed {@code assignmentId}.
  */
 public class ExecutePackage extends SnowContent implements AgentAction {
 
@@ -14,6 +15,7 @@ public class ExecutePackage extends SnowContent implements AgentAction {
     private int priority;
     private double saltRequiredKg;
     private long firstServiceEdgeId;
+    private PackageInfo routePackage;
 
     public String getPackageId() { return packageId; }
     public void setPackageId(String packageId) { this.packageId = packageId; }
@@ -27,4 +29,6 @@ public class ExecutePackage extends SnowContent implements AgentAction {
     public void setSaltRequiredKg(double saltRequiredKg) { this.saltRequiredKg = saltRequiredKg; }
     public long getFirstServiceEdgeId() { return firstServiceEdgeId; }
     public void setFirstServiceEdgeId(long firstServiceEdgeId) { this.firstServiceEdgeId = firstServiceEdgeId; }
+    public PackageInfo getRoutePackage() { return routePackage; }
+    public void setRoutePackage(PackageInfo routePackage) { this.routePackage = routePackage; }
 }

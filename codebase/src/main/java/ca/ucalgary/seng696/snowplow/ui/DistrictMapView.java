@@ -245,32 +245,45 @@ final class DistrictMapView extends JComponent {
         g.dispose();
     }
 
-    private void drawPlows(Graphics2D g) {
-        Map<Long, List<PlowState>> byNode = new HashMap<>();
+    /**
+     * Where each Plow is drawn: on its lane at {@code offsetM} while driving an edge, otherwise
+     * fanned out in a short row below-right of the node it stands on.
+     */
+    private Map<Long, Point2D> plowPositions() {
+        Map<Long, Point2D> pos = new HashMap<>();
+        Map<Long, Integer> atNode = new HashMap<>();
         List<PlowState> ordered = new ArrayList<>(world.plowStates().values());
         ordered.sort(java.util.Comparator.comparingLong(PlowState::plowId));
         for (PlowState p : ordered) {
-            if (p.currentNodeId() != null) {
-                byNode.computeIfAbsent(p.currentNodeId(), k -> new ArrayList<>()).add(p);
+            if (p.currentEdgeId() != null && network.edge(p.currentEdgeId()) != null) {
+                DirectedEdge e = network.edge(p.currentEdgeId());
+                Line2D l = lane(e);
+                double f = Math.max(0, Math.min(1, p.offsetM() / Math.max(1e-9, e.lengthM())));
+                pos.put(p.plowId(), new Point2D.Double(l.getX1() + (l.getX2() - l.getX1()) * f,
+                        l.getY1() + (l.getY2() - l.getY1()) * f));
+            } else if (p.currentNodeId() != null) {
+                int i = atNode.merge(p.currentNodeId(), 1, Integer::sum) - 1;
+                Point2D base = at(network.node(p.currentNodeId()));
+                pos.put(p.plowId(), new Point2D.Double(base.getX() + PLOW_DX + i * PLOW_STEP, base.getY() + PLOW_DY));
             }
-            // TODO(UC-P2): draw Plows on an edge at offsetM once execution moves them.
         }
-        for (Map.Entry<Long, List<PlowState>> e : byNode.entrySet()) {
-            Point2D base = at(network.node(e.getKey()));
-            List<PlowState> list = e.getValue();
-            for (int i = 0; i < list.size(); i++) {
-                PlowState p = list.get(i);
-                // Fan Plows sharing a node out along a short row below-right of it.
-                double x = base.getX() + PLOW_DX + i * PLOW_STEP;
-                double y = base.getY() + PLOW_DY;
-                boolean failed = p.status() == PlowStatus.FAILED;
-                AgentAvatar.paint(g, SnowVocabulary.plowName(p.plowId()), x, y, PLOW_SIZE,
-                        failed ? AgentAvatar.Activity.FAILED
-                                : p.status() == PlowStatus.IDLE ? AgentAvatar.Activity.IDLE : AgentAvatar.Activity.ACTIVE, 0);
-                if (failed) {
-                    label(g, "\u2715 plow-" + p.plowId() + " failed", x - PLOW_SIZE / 2, y + PLOW_SIZE / 2 + 14,
-                            CRITICAL, true);
-                }
+        return pos;
+    }
+
+    private void drawPlows(Graphics2D g) {
+        Map<Long, PlowState> states = world.plowStates();
+        Map<Long, Point2D> pos = plowPositions();
+        for (Map.Entry<Long, Point2D> e : pos.entrySet()) {
+            PlowState p = states.get(e.getKey());
+            double x = e.getValue().getX();
+            double y = e.getValue().getY();
+            boolean failed = p.status() == PlowStatus.FAILED;
+            AgentAvatar.paint(g, SnowVocabulary.plowName(p.plowId()), x, y, PLOW_SIZE,
+                    failed ? AgentAvatar.Activity.FAILED
+                            : p.status() == PlowStatus.IDLE ? AgentAvatar.Activity.IDLE : AgentAvatar.Activity.ACTIVE, 0);
+            if (failed) {
+                label(g, "\u2715 plow-" + p.plowId() + " failed", x - PLOW_SIZE / 2, y + PLOW_SIZE / 2 + 14,
+                        CRITICAL, true);
             }
         }
     }
@@ -413,20 +426,15 @@ final class DistrictMapView extends JComponent {
     @Override
     public String getToolTipText(MouseEvent ev) {
         colors();
+        Map<Long, Point2D> pos = plowPositions();
         for (PlowState p : world.plowStates().values()) {
-            // Plow markers are drawn next to their node; hit-test the same spot.
-            if (p.currentNodeId() == null) {
-                continue;
-            }
-            List<PlowState> atNode = world.plowStates().values().stream()
-                    .filter(q -> p.currentNodeId().equals(q.currentNodeId()))
-                    .sorted(java.util.Comparator.comparingLong(PlowState::plowId)).toList();
-            int i = atNode.indexOf(p);
-            Point2D base = at(network.node(p.currentNodeId()));
-            if (Math.hypot(ev.getX() - (base.getX() + PLOW_DX + i * PLOW_STEP), ev.getY() - (base.getY() + PLOW_DY))
-                    <= PLOW_SIZE / 2) {
-                return String.format("<html><b>plow-%d</b><br>%s at node %d<br>salt %.0f kg</html>", p.plowId(),
-                        p.status(), p.currentNodeId(), p.saltKg());
+            Point2D c = pos.get(p.plowId());
+            if (c != null && c.distance(ev.getX(), ev.getY()) <= PLOW_SIZE / 2) {
+                String where = p.currentEdgeId() != null
+                        ? String.format("on edge %d (%.0f m in)", p.currentEdgeId(), p.offsetM())
+                        : "at node " + p.currentNodeId();
+                return String.format("<html><b>plow-%d</b><br>%s %s<br>salt %.0f kg</html>", p.plowId(),
+                        p.status(), where, p.saltKg());
             }
         }
         Hit best = null;

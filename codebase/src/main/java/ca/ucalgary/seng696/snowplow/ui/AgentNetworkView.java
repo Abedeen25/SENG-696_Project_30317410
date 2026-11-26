@@ -12,6 +12,7 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
+import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
@@ -23,6 +24,8 @@ import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
  * Live view of the agent society: avatars arranged like the acquaintance model (A2 Figure 2),
@@ -152,7 +155,7 @@ final class AgentNetworkView extends JComponent {
     private void computeLayout() {
         layout.clear();
         double w = getWidth();
-        double h = getHeight() - 40; // legend strip
+        double h = getHeight() - 22 - legendRows() * LEGEND_ROW; // legend strip
         List<String> plows = agents.stream().filter(a -> a.startsWith(SnowVocabulary.PLOW_PREFIX)).toList();
         nodeSize = Math.max(40, Math.min(70, Math.min(w / Math.max(5, plows.size() + 2), h / 5.2)));
         layout.put(SnowVocabulary.AGENT_ORCHESTRATOR, new Point2D.Double(w * 0.5, h * 0.50));
@@ -262,7 +265,14 @@ final class AgentNetworkView extends JComponent {
             }
         }
 
-        // flights
+        // flights; only the newest labelled flight on each link shows its label, so a cfp and
+        // the refusal that answers it never print on top of each other
+        Map<String, Flight> labelled = new HashMap<>();
+        for (Flight f : flights) {
+            if (f.label() != null && (now - f.start()) < LABEL_NANOS) {
+                labelled.merge(key(f.from(), f.to()), f, (x, y) -> y.start() >= x.start() ? y : x);
+            }
+        }
         for (Flight f : new ArrayList<>(flights)) {
             Point2D a = layout.get(f.from());
             Point2D b = layout.get(f.to());
@@ -285,7 +295,7 @@ final class AgentNetworkView extends JComponent {
                 g.setColor(c);
                 g.fill(new Ellipse2D.Double(q.getX() - 5, q.getY() - 5, 10, 10));
             }
-            if (f.label() != null) {
+            if (f.label() != null && labelled.get(key(f.from(), f.to())) == f) {
                 double age = (now - f.start()) / (double) LABEL_NANOS;
                 if (age < 1) {
                     Point2D m = along(a, ctrl, b, Math.min(t, 0.5));
@@ -301,6 +311,11 @@ final class AgentNetworkView extends JComponent {
             String state = states.getOrDefault(agent, "Starting");
             AgentAvatar.paint(g, agent, pt.getX(), pt.getY(), nodeSize, AgentAvatar.activity(state),
                     pulses.getOrDefault(agent, 0.0));
+            Matcher work = PLOW_WORK.matcher(state);
+            boolean working = agent.startsWith(SnowVocabulary.PLOW_PREFIX) && work.find();
+            if (working) {
+                progressRing(g, pt, Integer.parseInt(work.group(2)), Integer.parseInt(work.group(3)));
+            }
             g.setFont(Theme.font(Font.BOLD, 12f));
             FontMetrics fm = g.getFontMetrics();
             double ty = pt.getY() + nodeSize / 2 + 16;
@@ -308,6 +323,9 @@ final class AgentNetworkView extends JComponent {
             g.setFont(Theme.font(Font.PLAIN, 11f));
             fm = g.getFontMetrics();
             String s = AgentAvatar.shortState(state);
+            if (working) {
+                s = s + " " + work.group(1) + " · " + work.group(2) + "/" + work.group(3);
+            }
             Color sc = switch (AgentAvatar.activity(state)) {
                 case ACTIVE -> p.ask();
                 case FAILED -> p.critical();
@@ -321,6 +339,23 @@ final class AgentNetworkView extends JComponent {
 
         legend(g);
         g.dispose();
+    }
+
+    /** "Driving · pkg-03 · 5/16 passes" → package, done, total. */
+    private static final Pattern PLOW_WORK = Pattern.compile("(pkg-\\d+) · (\\d+)/(\\d+) passes");
+
+    /** Progress ring outside a working plow's avatar: passes done of its package. */
+    private void progressRing(Graphics2D g, Point2D c, int done, int total) {
+        Theme.Palette p = Theme.p();
+        double r = nodeSize / 2 + 7;
+        Arc2D track = new Arc2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r, 90, -360, Arc2D.OPEN);
+        g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+        g.setColor(p.hairline());
+        g.draw(track);
+        if (total > 0 && done > 0) {
+            g.setColor(p.good());
+            g.draw(new Arc2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r, 90, -360.0 * done / total, Arc2D.OPEN));
+        }
     }
 
     private void halo(Graphics2D g, String text, double x, double y, Color c) {
@@ -347,16 +382,59 @@ final class AgentNetworkView extends JComponent {
         g.drawString(text, (float) (cx - fm.stringWidth(text) / 2.0), (float) (cy + 4));
     }
 
+    private static final String[] LEGEND = {
+            "asking (request, cfp, propose, subscribe)", "answering (inform, agree, accept)",
+            "\u2715 refuse / reject / failure", "plow ring = passes done", "number on link = messages"};
+    private static final int LEGEND_ROW = 18;
+
+    /** Legend rows needed at the current width (items wrap instead of being clipped). */
+    private int legendRows() {
+        FontMetrics fm = getFontMetrics(Theme.font(Font.PLAIN, 11.5f));
+        int rows = 1;
+        int x = 16;
+        for (String item : LEGEND) {
+            int w = 17 + fm.stringWidth(item) + 20;
+            if (x + w > getWidth() - 8 && x > 16) {
+                rows++;
+                x = 16;
+            }
+            x += w;
+        }
+        return rows;
+    }
+
     private void legend(Graphics2D g) {
         Theme.Palette p = Theme.p();
-        int y = getHeight() - 18;
-        int x = 16;
         g.setFont(Theme.font(Font.PLAIN, 11.5f));
-        x = legendDot(g, x, y, p.ask(), "asking (request, cfp, subscribe, propose)");
-        x = legendDot(g, x, y, p.answer(), "answering (inform, agree, accept)");
-        x = legendDot(g, x, y, p.critical(), "\u2715 refuse / failure");
-        g.setColor(p.ink2());
-        g.drawString("number on link = messages", x, y + 4);
+        FontMetrics fm = g.getFontMetrics();
+        int y = getHeight() - 18 - (legendRows() - 1) * LEGEND_ROW;
+        int x = 16;
+        for (int i = 0; i < LEGEND.length; i++) {
+            int w = 17 + fm.stringWidth(LEGEND[i]) + 20;
+            if (x + w > getWidth() - 8 && x > 16) {
+                x = 16;
+                y += LEGEND_ROW;
+            }
+            switch (i) {
+                case 0 -> legendDot(g, x, y, p.ask(), LEGEND[i]);
+                case 1 -> legendDot(g, x, y, p.answer(), LEGEND[i]);
+                case 2 -> legendDot(g, x, y, p.critical(), LEGEND[i]);
+                case 3 -> {
+                    g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+                    g.setColor(p.hairline());
+                    g.draw(new Ellipse2D.Double(x, y - 5, 10, 10));
+                    g.setColor(p.good());
+                    g.draw(new Arc2D.Double(x, y - 5, 10, 10, 90, -240, Arc2D.OPEN));
+                    g.setColor(p.ink2());
+                    g.drawString(LEGEND[i], x + 17, y + 4);
+                }
+                default -> {
+                    g.setColor(p.ink2());
+                    g.drawString(LEGEND[i], x, y + 4);
+                }
+            }
+            x += w;
+        }
     }
 
     private int legendDot(Graphics2D g, int x, int y, Color c, String text) {

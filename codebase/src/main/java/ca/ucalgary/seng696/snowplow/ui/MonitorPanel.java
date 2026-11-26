@@ -158,7 +158,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         routeTable = new JTable(routes);
         routeTable.setFillsViewportHeight(true);
         routeTable.setSelectionMode(ListSelectionModel.SINGLE_SELECTION);
-        widths(routeTable, 120, 45, 55, 50, 90, 70, 70, 80, 80);
+        widths(routeTable, 120, 45, 55, 50, 90, 70, 70, 80, 70, 70);
         routeTable.getSelectionModel().addListSelectionListener(ev -> {
             if (!ev.getValueIsAdjusting()) {
                 int row = routeTable.getSelectedRow();
@@ -361,7 +361,8 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
                     if (to != null) {
                         to.received();
                     }
-                    network.message(e.agent(), e.counterpart(), e.performative(), e.summary(), isRoutineWeather(e));
+                    network.message(e.agent(), e.counterpart(), e.performative(), e.summary(),
+                            isRoutineWeather(e) || SnowVocabulary.PROTOCOL_PROGRESS.equals(e.protocol()));
                 }
                 messages.add(e);
                 if (follow.isSelected()) {
@@ -409,10 +410,12 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         if (board.planId() == null) {
             planTile.set("–", "no plan yet");
         } else {
-            planTile.set(board.packages().size() + " packages", board.planId() + "  ·  "
-                    + board.count(RouteBoard.PackageStatus.AWARDED) + " awarded");
+            planTile.set(board.packages().size() + " packages", String.format("%s  ·  %d driving · %d done · %d queued",
+                    board.planId(), board.count(RouteBoard.PackageStatus.AWARDED),
+                    board.count(RouteBoard.PackageStatus.COMPLETED), board.count(RouteBoard.PackageStatus.OPEN)));
         }
-        planTile.progress(-1, p.ask());
+        int pk = board.packages().size();
+        planTile.progress(pk == 0 ? -1 : (double) board.count(RouteBoard.PackageStatus.COMPLETED) / pk, p.ask());
 
         Map<Long, PlowState> plows = ctx.world().plowStates();
         long failed = plows.values().stream().filter(s -> s.status() == PlowStatus.FAILED).count();
@@ -428,7 +431,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     /** Pulls the route board into the table; selects the first package of a new plan. */
     private void refreshRoutes() {
         String keep = map.selectedPackage() == null ? null : map.selectedPackage().packageId();
-        boolean newPlan = routes.refresh(ctx.world().routeBoard());
+        boolean newPlan = routes.refresh(ctx.world().routeBoard(), ctx.world().ledger().receipts().values());
         routesTitle.setText("Route board — " + routes.planLabel()
                 + (routes.getRowCount() > 0 ? "   ·   select a package to draw its route" : ""));
         if (newPlan) {

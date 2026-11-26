@@ -14,9 +14,9 @@ import java.util.Map;
 /**
  * Event demand ledger (A2 &sect;10.5): one record per required pass; receipts unique per demand.
  *
- * <p>Implemented: initial base-pass demand creation. TODO(A2 &sect;10.5, UC-P2, UC-O3): later snow
- * generations, ice demand by causeHazardId, receipt commit, reserved/blocked subsets and the
- * residual set D_plan of equation (6).</p>
+ * <p>Implemented: initial base-pass demand creation and the atomic, unique-per-demand receipt
+ * commit. TODO(A2 &sect;10.5, UC-O3): later snow generations, ice demand by causeHazardId,
+ * reserved/blocked subsets and the residual set D_plan of equation (6).</p>
  */
 public final class CoverageLedger {
 
@@ -36,6 +36,41 @@ public final class CoverageLedger {
             }
         }
         return created;
+    }
+
+    /**
+     * Records the physical completion of one demand (UC-P2). Returns false, with no change, when
+     * the demand is unknown or already has a receipt: each demand is credited once.
+     */
+    public synchronized boolean commit(ServiceReceipt receipt) {
+        if (!demands.containsKey(receipt.demandId()) || receiptsByDemand.containsKey(receipt.demandId())) {
+            return false;
+        }
+        receiptsByDemand.put(receipt.demandId(), receipt);
+        return true;
+    }
+
+    public synchronized ServiceDemand demand(String demandId) {
+        return demands.get(demandId);
+    }
+
+    public synchronized ServiceReceipt receipt(String demandId) {
+        return receiptsByDemand.get(demandId);
+    }
+
+    /** Completed demands of one priority class, and the class total: {done, total}. */
+    public synchronized int[] classProgress(int priority) {
+        int total = 0;
+        int done = 0;
+        for (ServiceDemand d : demands.values()) {
+            if (d.effectivePriority() == priority) {
+                total++;
+                if (receiptsByDemand.containsKey(d.demandId())) {
+                    done++;
+                }
+            }
+        }
+        return new int[]{done, total};
     }
 
     public synchronized List<ServiceDemand> all() {

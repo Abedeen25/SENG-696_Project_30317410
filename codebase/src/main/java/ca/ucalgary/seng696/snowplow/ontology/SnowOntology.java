@@ -37,6 +37,7 @@ public final class SnowOntology extends BeanOntology {
             // Predicates
             add(WeatherAvailable.class, false);
             add(PlanReady.class, false);
+            add(BidOffered.class, false);
             add(ProgressRecorded.class, false);
             add(ObservationRecorded.class, false);
             add(HazardDecisionRecorded.class, false);

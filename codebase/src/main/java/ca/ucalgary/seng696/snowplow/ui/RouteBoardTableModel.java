@@ -3,25 +3,33 @@ package ca.ucalgary.seng696.snowplow.ui;
 import ca.ucalgary.seng696.snowplow.domain.Assignment;
 import ca.ucalgary.seng696.snowplow.domain.RoutePackage;
 import ca.ucalgary.seng696.snowplow.domain.RouteStep;
+import ca.ucalgary.seng696.snowplow.domain.ServiceReceipt;
 import ca.ucalgary.seng696.snowplow.domain.StepMode;
 import ca.ucalgary.seng696.snowplow.domain.StreetNetwork;
 import ca.ucalgary.seng696.snowplow.environment.RouteBoard;
 
 import javax.swing.table.AbstractTableModel;
 import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
-/** Read-only view of the route board: one row per package of the current plan. EDT only. */
+/**
+ * Read-only view of the route board: one row per package of the current plan, with its award
+ * status, active holder and passes done (from World receipts). EDT only.
+ */
 final class RouteBoardTableModel extends AbstractTableModel {
 
     private static final String[] COLUMNS = {"Package", "Class", "Passes", "Steps", "Distance (km)",
-            "Deadhead", "Salt (kg)", "Status", "Holder"};
+            "Deadhead", "Salt (kg)", "Status", "Holder", "Done"};
 
     private final StreetNetwork network;
     private List<RoutePackage> rows = List.of();
     private final List<String> status = new ArrayList<>();
     private final List<String> holder = new ArrayList<>();
+    private final List<String> done = new ArrayList<>();
     private String planId;
     private int revision = -1;
 
@@ -30,7 +38,7 @@ final class RouteBoardTableModel extends AbstractTableModel {
     }
 
     /** Pulls the board; returns true when a new plan revision replaced the rows. */
-    boolean refresh(RouteBoard board) {
+    boolean refresh(RouteBoard board, Collection<ServiceReceipt> receipts) {
         boolean newPlan = board.revision() != revision || !Objects.equals(board.planId(), planId);
         if (newPlan) {
             planId = board.planId();
@@ -40,7 +48,13 @@ final class RouteBoardTableModel extends AbstractTableModel {
         List<Assignment> assignments = board.assignments();
         status.clear();
         holder.clear();
+        done.clear();
+        Map<String, Integer> donePerPackage = new HashMap<>();
+        receipts.forEach(r -> donePerPackage.merge(r.packageId(), 1, Integer::sum));
         for (RoutePackage p : rows) {
+            long passes = p.steps().stream().filter(s -> s.mode() == StepMode.SERVICE).count();
+            int d = donePerPackage.getOrDefault(p.packageId(), 0);
+            done.add(d == 0 ? "–" : (d == passes ? "\u2713 " : "") + d + " / " + passes);
             RouteBoard.PackageStatus s = board.status(p.packageId());
             status.add(s == null ? "–" : s.name().charAt(0) + s.name().substring(1).toLowerCase());
             holder.add(assignments.stream()
@@ -98,7 +112,8 @@ final class RouteBoardTableModel extends AbstractTableModel {
             case 5 -> String.format("%.0f%%", 100.0 * deadhead(p) / Math.max(1e-9, p.distanceM()));
             case 6 -> String.format("%.0f", p.saltRequiredKg());
             case 7 -> status.get(r);
-            default -> holder.get(r);
+            case 8 -> holder.get(r);
+            default -> done.get(r);
         };
     }
 

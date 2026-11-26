@@ -2,6 +2,8 @@ package ca.ucalgary.seng696.snowplow.environment;
 
 import ca.ucalgary.seng696.snowplow.domain.DirectedEdge;
 import ca.ucalgary.seng696.snowplow.domain.PlowState;
+import ca.ucalgary.seng696.snowplow.domain.ServiceDemand;
+import ca.ucalgary.seng696.snowplow.domain.ServiceReceipt;
 import ca.ucalgary.seng696.snowplow.io.InputBundle;
 import ca.ucalgary.seng696.snowplow.domain.StreetNetwork;
 
@@ -20,8 +22,8 @@ import java.util.concurrent.ConcurrentHashMap;
  * the simulated physical state and enforces who may change what. Readers get immutable
  * snapshots.</p>
  *
- * <p>TODO(A2 Table 3): capability objects per role instead of public mutators; hazard register,
- * edge overrides, physical Plow positions and atomic service-receipt commit.</p>
+ * <p>TODO(A2 Table 3): capability objects per role instead of public mutators; hazard register
+ * and edge overrides.</p>
  */
 public final class World {
 
@@ -33,6 +35,7 @@ public final class World {
     private final Set<Long> blockedEdges = new HashSet<>();
     private final Map<Long, PlowState> plows = new TreeMap<>();
     private double totalSnowfallCm;
+    private int completionOrdinal;
 
     public World(InputBundle inputs) {
         this.inputs = inputs;
@@ -81,6 +84,27 @@ public final class World {
     /** Called only by the Plow agent that owns {@code state.plowId()} (A2 Table 3). */
     public synchronized void reportPlow(PlowState state) {
         plows.put(state.plowId(), state);
+    }
+
+    /**
+     * Atomic service-receipt commit for a completed SERVICE traversal (A2 Table 3, UC-P2): the
+     * receipt is unique per demand and the edge's snow is cleared in the same step. Returns the
+     * receipt, or null when the demand was already credited (duplicate completion).
+     */
+    public synchronized ServiceReceipt commitService(String assignmentId, String packageId, int stepSequence,
+                                                     String demandId, int tick) {
+        ServiceDemand d = ledger.demand(demandId);
+        if (d == null) {
+            return null;
+        }
+        ServiceReceipt r = new ServiceReceipt("receipt-" + demandId.replace("demand-", ""), assignmentId,
+                demandId, packageId, stepSequence, tick, ++completionOrdinal);
+        if (!ledger.commit(r)) {
+            completionOrdinal--;
+            return null;
+        }
+        snow.get(d.edgeId()).clear();
+        return r;
     }
 
     /** Snapshot of every Plow's last published physical state, by plow id. */
