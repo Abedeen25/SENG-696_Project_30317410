@@ -8,29 +8,27 @@ import jade.proto.ProposeResponder;
 
 /**
  * ReviewHazard, Orchestrator side (A2 Table 8, UC-O3): FIPA Propose responder for the Monitor's
- * PublishAssessment offers.
- *
- * <p>Currently rejects every proposal. TODO(A2 UC-O3, &sect;7.2): verify when confidence &ge; 0.5 or
- * severity is CRITICAL, else dismiss; record HazardDecision; apply the idempotent effect
- * (ICE: one class-1 pass + priority override; others: edge BLOCK); replay duplicates; trigger
- * the repair transaction of &sect;4.2.</p>
+ * PublishAssessment offers. The reply is accept-proposal (verified or resolved) or
+ * reject-proposal (dismissed, or a proposal that cannot change the status), both carrying the
+ * HazardDecisionRecorded decision; the policy and its effects live in the Orchestrator.
  */
 public class HazardReviewBehaviour extends ProposeResponder {
 
-    private final SnowAgent orchestrator;
+    /** The reviewer's policy. */
+    public interface Reviewer {
+        ACLMessage review(ACLMessage propose);
+    }
 
-    public HazardReviewBehaviour(SnowAgent orchestrator) {
-        super(orchestrator, MessageTemplate.MatchProtocol(FIPANames.InteractionProtocol.FIPA_PROPOSE));
-        this.orchestrator = orchestrator;
+    private final Reviewer reviewer;
+
+    public HazardReviewBehaviour(SnowAgent orchestrator, Reviewer reviewer) {
+        super(orchestrator, MessageTemplate.and(MessageTemplate.MatchProtocol(FIPANames.InteractionProtocol.FIPA_PROPOSE),
+                MessageTemplate.MatchPerformative(ACLMessage.PROPOSE)));
+        this.reviewer = reviewer;
     }
 
     @Override
     protected ACLMessage prepareResponse(ACLMessage propose) {
-        ACLMessage reply = propose.createReply();
-        reply.setPerformative(ACLMessage.REJECT_PROPOSAL);
-        reply.setContent("hazard review not implemented yet");
-        orchestrator.context().bus().decision(orchestrator.getLocalName(),
-                "rejected hazard proposal " + propose.getConversationId() + " (review TODO)");
-        return reply;
+        return reviewer.review(propose);
     }
 }

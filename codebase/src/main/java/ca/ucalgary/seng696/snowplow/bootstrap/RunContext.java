@@ -5,6 +5,8 @@ import ca.ucalgary.seng696.snowplow.io.InputBundle;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityBus;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import ca.ucalgary.seng696.snowplow.simulation.ClockService;
+import ca.ucalgary.seng696.snowplow.monitoring.RunStats;
+import ca.ucalgary.seng696.snowplow.simulation.Quiescence;
 import ca.ucalgary.seng696.snowplow.simulation.ScenarioReader;
 
 import java.util.ArrayList;
@@ -26,12 +28,15 @@ public final class RunContext {
     private final ActivityBus bus;
     private final ScenarioReader scenario;
     private final ClockService clock;
+    private final Quiescence quiet;
+    private final RunStats stats = new RunStats();
 
     private final Set<String> registered = ConcurrentHashMap.newKeySet();
     private final Set<String> subscribers = ConcurrentHashMap.newKeySet();
 
     public RunContext(String runId, RunConfiguration config, InputBundle inputs, World world, ActivityBus bus,
-                      ScenarioReader scenario, ClockService clock) {
+                      ScenarioReader scenario, ClockService clock, Quiescence quiet) {
+        this.quiet = quiet;
         this.runId = runId;
         this.config = config;
         this.inputs = inputs;
@@ -48,12 +53,17 @@ public final class RunContext {
     public ActivityBus bus() { return bus; }
     public ScenarioReader scenario() { return scenario; }
     public ClockService clock() { return clock; }
+    /** Phase barrier: agents acknowledge notices and mark pending work here. */
+    public Quiescence quiet() { return quiet; }
+    /** Evaluation bookkeeping (written by the Orchestrator, read by the metrics writer). */
+    public RunStats stats() { return stats; }
 
     /** All application agents of this run, in display order. */
     public List<String> agentNames() {
         List<String> names = new ArrayList<>(List.of(SnowVocabulary.AGENT_ORCHESTRATOR, SnowVocabulary.AGENT_PLANNER,
                 SnowVocabulary.AGENT_HAZARD_MONITOR, SnowVocabulary.AGENT_WEATHER));
         inputs.fleet().plowIds().forEach(id -> names.add(SnowVocabulary.plowName(id)));
+        scenario.joiningPlowIds().forEach(id -> names.add(SnowVocabulary.plowName(id)));
         return names;
     }
 
@@ -71,6 +81,18 @@ public final class RunContext {
         synchronized (this) {
             notifyAll();
         }
+    }
+
+    /** A named startup step is complete (e.g. the Orchestrator's plow directory is filled). */
+    public void markReady(String step) {
+        registered.add("ready:" + step);
+        synchronized (this) {
+            notifyAll();
+        }
+    }
+
+    public boolean isReady(String step) {
+        return registered.contains("ready:" + step);
     }
 
     public boolean isRegistered(String agent) {

@@ -28,3 +28,6 @@ output/
 # Files JADE writes into the working directory at startup
 APDescription.txt
 MTPs-*.txt
+
+# Python bytecode from the data generators
+__pycache__/

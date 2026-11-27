@@ -30,6 +30,11 @@ public final class SnowOntology extends BeanOntology {
             add(ServiceProgress.class, false);
             add(HazardObservation.class, false);
             add(HazardDecision.class, false);
+            add(Position.class, false);
+            add(AtNode.class, true);
+            add(OnEdge.class, true);
+            add(FailureDetail.class, false);
+            add(ValidationInfo.class, false);
             // Agent actions
             add(ComputePlan.class, false);
             add(ExecutePackage.class, false);
@@ -41,6 +46,7 @@ public final class SnowOntology extends BeanOntology {
             add(ProgressRecorded.class, false);
             add(ObservationRecorded.class, false);
             add(HazardDecisionRecorded.class, false);
+            add(FailureReported.class, false);
         } catch (BeanOntologyException e) {
             throw new IllegalStateException("Cannot build " + SnowVocabulary.ONTOLOGY_NAME, e);
         }

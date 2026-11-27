@@ -15,6 +15,7 @@ public class HazardDecision extends SnowContent implements Concept {
     private String status;
     private String reason;
     private int decisionTick;
+    private java.util.List<String> effectIds = new java.util.ArrayList<>();
 
     public String getDecisionId() { return decisionId; }
     public void setDecisionId(String decisionId) { this.decisionId = decisionId; }
@@ -26,6 +27,8 @@ public class HazardDecision extends SnowContent implements Concept {
     public void setStatus(String status) { this.status = status; }
     public String getReason() { return reason; }
     public void setReason(String reason) { this.reason = reason; }
+    public java.util.List<String> getEffectIds() { return effectIds; }
+    public void setEffectIds(java.util.List<String> effectIds) { this.effectIds = effectIds; }
     public int getDecisionTick() { return decisionTick; }
     public void setDecisionTick(int decisionTick) { this.decisionTick = decisionTick; }
 }

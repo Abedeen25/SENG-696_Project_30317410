@@ -7,28 +7,411 @@
  "ticks": [
   {
    "tick": 0,
-   "snowfallCm": 0.0,
+   "snowfallCm": 0.03,
    "forecastCm": 1.2
   },
   {
+   "tick": 1,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 2,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 3,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 4,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 5,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 6,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 7,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 8,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 9,
+   "snowfallCm": 0.03
+  },
+  {
    "tick": 10,
-   "snowfallCm": 0.2,
+   "snowfallCm": 0.03,
    "forecastCm": 1.6
   },
   {
+   "tick": 11,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 12,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 13,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 14,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 15,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 16,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 17,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 18,
+   "snowfallCm": 0.03
+  },
+  {
+   "tick": 19,
+   "snowfallCm": 0.03
+  },
+  {
    "tick": 20,
-   "snowfallCm": 0.4,
+   "snowfallCm": 0.05,
    "forecastCm": 2.4
   },
   {
+   "tick": 21,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 22,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 23,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 24,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 25,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 26,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 27,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 28,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 29,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 30,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 31,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 32,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 33,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 34,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 35,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 36,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 37,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 38,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 39,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 40,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 41,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 42,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 43,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 44,
+   "snowfallCm": 0.05
+  },
+  {
    "tick": 45,
-   "snowfallCm": 0.6,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 46,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 47,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 48,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 49,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 50,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 51,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 52,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 53,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 54,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 55,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 56,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 57,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 58,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 59,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 60,
+   "snowfallCm": 0.05,
    "forecastCm": 4.0
   },
   {
+   "tick": 61,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 62,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 63,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 64,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 65,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 66,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 67,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 68,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 69,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 70,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 71,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 72,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 73,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 74,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 75,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 76,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 77,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 78,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 79,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 80,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 81,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 82,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 83,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 84,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 85,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 86,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 87,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 88,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 89,
+   "snowfallCm": 0.05
+  },
+  {
    "tick": 90,
-   "snowfallCm": 0.6,
-   "forecastCm": 5.0,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 91,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 92,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 93,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 94,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 95,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 96,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 97,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 98,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 99,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 100,
+   "snowfallCm": 0.05,
    "incidents": [
     {
      "occurrenceId": "occ-ice-1",
@@ -41,9 +424,205 @@
    ]
   },
   {
+   "tick": 101,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 102,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 103,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 104,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 105,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 106,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 107,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 108,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 109,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 110,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 111,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 112,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 113,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 114,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 115,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 116,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 117,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 118,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 119,
+   "snowfallCm": 0.05
+  },
+  {
+   "tick": 120,
+   "snowfallCm": 0.04,
+   "forecastCm": 6.0
+  },
+  {
+   "tick": 121,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 122,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 123,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 124,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 125,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 126,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 127,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 128,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 129,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 130,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 131,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 132,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 133,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 134,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 135,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 136,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 137,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 138,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 139,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 140,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 141,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 142,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 143,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 144,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 145,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 146,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 147,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 148,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 149,
+   "snowfallCm": 0.04
+  },
+  {
    "tick": 150,
-   "snowfallCm": 0.5,
-   "forecastCm": 5.5,
+   "snowfallCm": 0.04,
    "incidents": [
     {
      "occurrenceId": "occ-stall-1",
@@ -56,17 +635,288 @@
    ]
   },
   {
+   "tick": 151,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 152,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 153,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 154,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 155,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 156,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 157,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 158,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 159,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 160,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 161,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 162,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 163,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 164,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 165,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 166,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 167,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 168,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 169,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 170,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 171,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 172,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 173,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 174,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 175,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 176,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 177,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 178,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 179,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 180,
+   "snowfallCm": 0.04,
+   "forecastCm": 7.5
+  },
+  {
+   "tick": 181,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 182,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 183,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 184,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 185,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 186,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 187,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 188,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 189,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 190,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 191,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 192,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 193,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 194,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 195,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 196,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 197,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 198,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 199,
+   "snowfallCm": 0.04
+  },
+  {
    "tick": 200,
-   "snowfallCm": 0.3,
-   "forecastCm": 5.5,
+   "snowfallCm": 0.04,
    "breakdowns": [
     2
    ]
   },
   {
-   "tick": 240,
-   "snowfallCm": 0.1,
-   "forecastCm": 5.5,
+   "tick": 201,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 202,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 203,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 204,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 205,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 206,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 207,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 208,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 209,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 210,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 211,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 212,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 213,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 214,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 215,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 216,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 217,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 218,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 219,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 220,
+   "snowfallCm": 0.04,
    "clearances": [
     {
      "occurrenceId": "occ-stall-1",
@@ -75,9 +925,326 @@
    ]
   },
   {
+   "tick": 221,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 222,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 223,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 224,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 225,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 226,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 227,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 228,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 229,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 230,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 231,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 232,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 233,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 234,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 235,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 236,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 237,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 238,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 239,
+   "snowfallCm": 0.04
+  },
+  {
+   "tick": 240,
+   "snowfallCm": 0.02,
+   "forecastCm": 8.0
+  },
+  {
+   "tick": 241,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 242,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 243,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 244,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 245,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 246,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 247,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 248,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 249,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 250,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 251,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 252,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 253,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 254,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 255,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 256,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 257,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 258,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 259,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 260,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 261,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 262,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 263,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 264,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 265,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 266,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 267,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 268,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 269,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 270,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 271,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 272,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 273,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 274,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 275,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 276,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 277,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 278,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 279,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 280,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 281,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 282,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 283,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 284,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 285,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 286,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 287,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 288,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 289,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 290,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 291,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 292,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 293,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 294,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 295,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 296,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 297,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 298,
+   "snowfallCm": 0.02
+  },
+  {
+   "tick": 299,
+   "snowfallCm": 0.02
+  },
+  {
    "tick": 300,
    "snowfallCm": 0.0,
-   "forecastCm": 5.5
+   "forecastCm": 8.0
   }
  ]
 }

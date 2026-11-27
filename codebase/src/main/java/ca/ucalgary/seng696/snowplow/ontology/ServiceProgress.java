@@ -17,6 +17,7 @@ public class ServiceProgress extends SnowContent implements Concept {
     private int completedTick;
     private int completionOrdinal;
     private double remainingSaltKg;
+    private Position position;
 
     public String getAssignmentId() { return assignmentId; }
     public void setAssignmentId(String assignmentId) { this.assignmentId = assignmentId; }
@@ -32,6 +33,8 @@ public class ServiceProgress extends SnowContent implements Concept {
     public void setCompletedTick(int completedTick) { this.completedTick = completedTick; }
     public int getCompletionOrdinal() { return completionOrdinal; }
     public void setCompletionOrdinal(int completionOrdinal) { this.completionOrdinal = completionOrdinal; }
+    public Position getPosition() { return position; }
+    public void setPosition(Position position) { this.position = position; }
     public double getRemainingSaltKg() { return remainingSaltKg; }
     public void setRemainingSaltKg(double remainingSaltKg) { this.remainingSaltKg = remainingSaltKg; }
 }

@@ -20,7 +20,7 @@ public final class ConsoleSink implements ActivitySink {
 
     @Override
     public void accept(ActivityEvent e) {
-        if (e.type() == ActivityType.TICK && !showTicks) {
+        if ((e.type() == ActivityType.TICK || e.type() == ActivityType.RECORD) && !showTicks) {
             return;
         }
         if (e.platform() && !showPlatform) {

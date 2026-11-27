@@ -4,7 +4,10 @@ import ca.ucalgary.seng696.snowplow.environment.World;
 import ca.ucalgary.seng696.snowplow.io.EventLogWriter;
 import ca.ucalgary.seng696.snowplow.io.InputBundle;
 import ca.ucalgary.seng696.snowplow.io.InputLoader;
+import ca.ucalgary.seng696.snowplow.domain.DetectionSource;
 import ca.ucalgary.seng696.snowplow.io.MetricsWriter;
+import ca.ucalgary.seng696.snowplow.io.RouteBoardHistoryWriter;
+import ca.ucalgary.seng696.snowplow.simulation.Quiescence;
 import ca.ucalgary.seng696.snowplow.io.SqliteRunStore;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityBus;
 import ca.ucalgary.seng696.snowplow.monitoring.ConsoleSink;
@@ -95,8 +98,10 @@ public final class Main {
 
         World world = new World(inputs);
         ScenarioReader scenario = new ScenarioReader(inputs.scenario());
-        ClockService clock = new ClockService(scenario, bus, cfg.getLong("clock.tickWallMillis"), cfg.maxTicks());
-        RunContext ctx = new RunContext(runId, cfg, inputs, world, bus, scenario, clock);
+        Quiescence quiet = new Quiescence();
+        ClockService clock = new ClockService(scenario, bus, quiet, cfg.getLong("clock.tickWallMillis"), cfg.maxTicks(),
+                cfg.getLong("clock.phaseTimeoutMillis"));
+        RunContext ctx = new RunContext(runId, cfg, inputs, world, bus, scenario, clock, quiet);
 
         String snapshot = cfg.get("ui.snapshot");
         boolean showWindow = cfg.uiEnabled() && !GraphicsEnvironment.isHeadless();
@@ -121,6 +126,20 @@ public final class Main {
         String outcome;
         try {
             launcher.startAll();
+            clock.setHook((tick, entry) -> {
+                // Scenario conditions a Plow sensor can detect, and their scripted clearance.
+                entry.incidents().stream().filter(i -> i.detection() == DetectionSource.PLOW_SENSOR)
+                        .forEach(world::placeCondition);
+                entry.clearances().forEach(c -> world.clearCondition(c.occurrenceId()));
+                for (Long id : entry.joinPlowIds()) {
+                    try {
+                        launcher.startPlow(id);
+                        bus.lifecycle("runtime", "plow-" + id + " joined the platform at tick " + tick);
+                    } catch (Exception e) {
+                        bus.error("runtime", "plow-" + id + " could not join: " + e.getMessage());
+                    }
+                }
+            });
             bus.lifecycle("runtime", "all agents registered and subscribed → starting clock");
             clock.start(launcher.controllers());
             clock.awaitFinished();
@@ -134,8 +153,9 @@ public final class Main {
         int lastTick = Math.max(clock.currentTick(), 0);
         bus.lifecycle("runtime", "run finished at tick " + lastTick + ": " + outcome);
         try {
-            MetricsWriter.write(runDir.resolve("metrics.txt"), runId, outcome, lastTick, inputs, ctx.world(), cfg.snapshot(),
-                    counter.snapshot());
+            MetricsWriter.write(runDir.resolve("metrics.txt"), runId, outcome, lastTick, inputs, ctx.world(), ctx.stats(),
+                    cfg.snapshot(), counter.snapshot(), clock.timeouts());
+            RouteBoardHistoryWriter.write(runDir.resolve("route-board.csv"), ctx.world());
             db.finishRun(runId, outcome, lastTick);
         } catch (Exception e) {
             System.err.println("Cannot write run outcome: " + e);
@@ -171,6 +191,14 @@ public final class Main {
             return "NO_EVENT (forecast never reached the trigger)";
         }
         int outstanding = ctx.world().ledger().outstanding().size();
-        return outstanding == 0 ? "CLOSED" : "INCOMPLETE (" + outstanding + " of " + total + " demands outstanding)";
+        if ("CLOSED".equals(ctx.stats().eventStatus())) {
+            return "CLOSED";
+        }
+        String causes = ctx.stats().outstandingCauses();
+        if (outstanding == 0) {
+            return "INCOMPLETE (" + (causes.isEmpty() ? "event not closed" : causes) + ")";
+        }
+        return "INCOMPLETE (" + outstanding + " of " + total + " passes outstanding"
+                + (causes.isEmpty() ? "" : ": " + causes) + ")";
     }
 }

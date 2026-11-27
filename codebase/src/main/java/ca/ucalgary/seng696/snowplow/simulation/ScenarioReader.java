@@ -41,7 +41,12 @@ public final class ScenarioReader {
             return new ScenarioTick(tick, 0.0, forecast, List.of(), List.of(), List.of());
         }
         return new ScenarioTick(tick, exact.snowfallCm(), forecast, exact.incidents(), exact.clearances(),
-                exact.breakdownPlowIds());
+                exact.breakdownPlowIds(), exact.joinPlowIds(), exact.leavePlowIds());
+    }
+
+    /** Plows that join the fleet at some tick (not started at launch). */
+    public List<Long> joiningPlowIds() {
+        return scenario.ticks().stream().flatMap(t -> t.joinPlowIds().stream()).distinct().toList();
     }
 
     public List<ScriptedIncident> officialIncidentsAt(int tick) {

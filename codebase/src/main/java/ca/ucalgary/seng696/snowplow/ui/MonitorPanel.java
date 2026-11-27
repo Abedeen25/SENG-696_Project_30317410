@@ -106,6 +106,8 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     private final KpiTile planTile = new KpiTile(Icons.Glyph.ROUTE, "Route plan");
     private final KpiTile fleetTile = new KpiTile(Icons.Glyph.FLEET, "Fleet");
     private final KpiTile snowTile = new KpiTile(Icons.Glyph.SNOW, "Snow fallen");
+    private final KpiTile hazardTile = new KpiTile(Icons.Glyph.WARNING, "Hazards");
+    private final JCheckBox routeHistory = new JCheckBox("Show superseded and ended packages");
 
     private final JTabbedPane tabs = new JTabbedPane();
     private final JButton pause = new JButton("⏸  Pause");
@@ -169,7 +171,16 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         routesTitle.setText("Route board — no plan yet");
         JPanel routePanel = new JPanel(new BorderLayout(0, 4));
         routePanel.setOpaque(false);
-        routePanel.add(routesTitle, BorderLayout.NORTH);
+        JPanel routeHeader = new JPanel(new BorderLayout());
+        routeHeader.setOpaque(false);
+        routeHeader.add(routesTitle, BorderLayout.WEST);
+        routeHistory.setOpaque(false);
+        routeHistory.addActionListener(e -> {
+            routes.setShowHistory(routeHistory.isSelected());
+            refreshRoutes();
+        });
+        routeHeader.add(routeHistory, BorderLayout.EAST);
+        routePanel.add(routeHeader, BorderLayout.NORTH);
         routePanel.add(scroll(routeTable), BorderLayout.CENTER);
         routePanel.setPreferredSize(new Dimension(600, 170));
         JSplitPane mapPane = new JSplitPane(JSplitPane.VERTICAL_SPLIT, map, routePanel);
@@ -315,13 +326,14 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     }
 
     private JComponent tiles() {
-        JPanel row = new JPanel(new GridLayout(1, 6, 12, 0));
+        JPanel row = new JPanel(new GridLayout(1, 7, 12, 0));
         row.setOpaque(false);
         row.add(clockTile);
         row.add(eventTile);
         row.add(passTile);
         row.add(planTile);
         row.add(fleetTile);
+        row.add(hazardTile);
         row.add(snowTile);
         return row;
     }
@@ -368,6 +380,9 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
                 if (follow.isSelected()) {
                     scrollToEnd(messageTable);
                 }
+            }
+            case RECORD -> {
+                // structured log records are for replay; the decisions describe them
             }
             case DECISION, LIFECYCLE, ERROR -> {
                 AgentCard c = cards.get(e.agent());
@@ -419,13 +434,25 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
 
         Map<Long, PlowState> plows = ctx.world().plowStates();
         long failed = plows.values().stream().filter(s -> s.status() == PlowStatus.FAILED).count();
-        int fleet = ctx.inputs().fleet().size();
-        fleetTile.set((fleet - failed) + " / " + fleet + " healthy", failed == 0 ? "all plows available"
-                : "✕ " + failed + " failed");
+        long fleet = plows.values().stream().filter(s -> s.status() != PlowStatus.LEFT).count();
+        long returning = plows.values().stream().filter(s -> s.status() == PlowStatus.RETURNING).count();
+        fleetTile.set((fleet - failed) + " / " + fleet + " healthy", (failed == 0 ? "all plows available"
+                : "✕ " + failed + " failed") + (returning > 0 ? " · " + returning + " returning" : ""));
         fleetTile.progress(-1, failed == 0 ? p.good() : p.critical());
 
-        snowTile.set(String.format("%.1f cm", ctx.world().totalSnowfallCm()), "fallen since the storm began");
+        snowTile.set(String.format("%.1f cm", ctx.world().totalSnowfallCm()), String.format("%d pass(es) from new snow",
+                ctx.world().ledger().all().stream().filter(d -> d.generation() > 1).count()));
         snowTile.progress(-1, p.answer());
+
+        java.util.List<ca.ucalgary.seng696.snowplow.environment.HazardBoard.Entry> hz = ctx.world().hazards().all();
+        long review = hz.stream().filter(h -> h.status() == ca.ucalgary.seng696.snowplow.domain.HazardStatus.NEW).count();
+        long verified = hz.stream().filter(h -> h.status() == ca.ucalgary.seng696.snowplow.domain.HazardStatus.VERIFIED).count();
+        long resolved = hz.stream().filter(h -> h.status() == ca.ucalgary.seng696.snowplow.domain.HazardStatus.RESOLVED).count();
+        long blocked = ctx.world().blockedEdges().size();
+        hazardTile.set(verified > 0 ? "✕ " + verified + " active" : hz.isEmpty() ? "none" : "✓ none active",
+                hz.isEmpty() ? "no hazards reported" : String.format("%d under review · %d resolved · %d blocked street(s)",
+                        review, resolved, blocked));
+        hazardTile.progress(-1, verified > 0 ? p.critical() : review > 0 ? p.warning() : p.good());
     }
 
     /** Pulls the route board into the table; selects the first package of a new plan. */

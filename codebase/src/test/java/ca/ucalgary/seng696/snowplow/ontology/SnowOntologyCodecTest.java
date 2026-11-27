@@ -167,4 +167,114 @@ class SnowOntologyCodecTest {
         assertInstanceOf(jade.content.onto.basic.Done.class,
                 roundTrip(new jade.content.onto.basic.Done(new Action(plow, ep))));
     }
+
+    @Test
+    void progressWithBothPositionKindsRoundTrips() throws Exception {
+        for (Position pos : List.of(new AtNode(5), new OnEdge(15, 123.5))) {
+            ServiceProgress sp = new ServiceProgress();
+            sp.header("run-01", "event-01", 23, 44, 2);
+            sp.setAssignmentId("asg-007");
+            sp.setPackageId("plan-02-pkg-01");
+            sp.setStepSequence(4);
+            sp.setDemandId("demand-80");
+            sp.setReceiptId("receipt-80");
+            sp.setCompletedTick(23);
+            sp.setCompletionOrdinal(1);
+            sp.setRemainingSaltKg(74.0);
+            sp.setPosition(pos);
+            ServiceProgress back = assertInstanceOf(ProgressRecorded.class, roundTrip(new ProgressRecorded(sp))).getProgress();
+            assertEquals("receipt-80", back.getReceiptId());
+            assertEquals(pos.getClass(), back.getPosition().getClass());
+            if (back.getPosition() instanceof OnEdge e) {
+                assertEquals(15, e.getEdgeId());
+                assertEquals(123.5, e.getOffsetM(), 1e-9);
+            } else {
+                assertEquals(5, ((AtNode) back.getPosition()).getNodeId());
+            }
+        }
+    }
+
+    @Test
+    void failureIsTheActionReasonPair() throws Exception {
+        ExecutePackage ep = new ExecutePackage();
+        ep.header("run-01", "event-01", 24, 9, 1);
+        ep.setPackageId("plan-01-pkg-02");
+        ep.setAssignmentId("asg-002");
+        FailureDetail d = new FailureDetail();
+        d.setCode("BREAKDOWN");
+        d.setReason("breakdown at tick 200");
+        d.setAssignmentId("asg-002");
+        d.setLastCompletedStep(7);
+        d.setUnfinishedDemandIds(List.of("demand-50", "demand-51"));
+        d.setPosition(new OnEdge(33, 40.0));
+        d.setRemainingSaltKg(112.0);
+        jade.content.ContentElementList pair = new jade.content.ContentElementList();
+        pair.add(new Action(new AID("plow-2@calgary", AID.ISGUID), ep));
+        pair.add(new FailureReported(d));
+        jade.content.ContentElementList back = assertInstanceOf(jade.content.ContentElementList.class, roundTrip(pair));
+        assertEquals(2, back.size());
+        FailureDetail got = assertInstanceOf(FailureReported.class, back.get(1)).getDetail();
+        assertEquals("BREAKDOWN", got.getCode());
+        assertEquals(List.of("demand-50", "demand-51"), got.getUnfinishedDemandIds());
+        assertInstanceOf(OnEdge.class, got.getPosition());
+    }
+
+    @Test
+    void hazardConversationContentRoundTrips() throws Exception {
+        HazardObservation o = new HazardObservation();
+        o.header("run-01", "event-01", 143, 3, 0);
+        o.setObservationId("obs-plow-1-1");
+        o.setReporterId("plow-1");
+        o.setEdgeId(15);
+        o.setObservedTick(143);
+        o.setCategory("ICE");
+        o.setSeverityHint("HIGH");
+        o.setNote("black ice");
+        assertEquals("obs-plow-1-1", assertInstanceOf(ObservationRecorded.class,
+                roundTrip(new ObservationRecorded(o))).getObservation().getObservationId());
+
+        PublishAssessment pa = new PublishAssessment();
+        pa.header("run-01", "event-01", 144, 4, 1);
+        pa.setHazardId("hazard-01");
+        pa.setEvidenceRevision(1);
+        pa.setEdgeId(15);
+        pa.setCategory("ICE");
+        pa.setSeverity("HIGH");
+        pa.setConfidence(0.72);
+        pa.setSuggestedEffect("PRIORITY_ONE");
+        pa.setEvidenceIds(List.of("obs-plow-1-1"));
+        Action act = assertInstanceOf(Action.class, roundTrip(new Action(new AID("hazard-monitor@calgary", AID.ISGUID), pa)));
+        PublishAssessment back = assertInstanceOf(PublishAssessment.class, act.getAction());
+        assertEquals(0.72, back.getConfidence(), 1e-9);
+        assertEquals(List.of("obs-plow-1-1"), back.getEvidenceIds());
+
+        HazardDecision hd = new HazardDecision();
+        hd.header("run-01", "event-01", 144, 50, 1);
+        hd.setDecisionId("decision-01");
+        hd.setHazardId("hazard-01");
+        hd.setEvidenceRevision(1);
+        hd.setStatus("VERIFIED");
+        hd.setReason("confidence 0.72 ≥ 0.50");
+        hd.setDecisionTick(144);
+        hd.setEffectIds(List.of("ovr-decision-01-p1", "demand-183"));
+        HazardDecision hb = assertInstanceOf(HazardDecisionRecorded.class, roundTrip(new HazardDecisionRecorded(hd))).getDecision();
+        assertEquals("VERIFIED", hb.getStatus());
+        assertEquals(2, hb.getEffectIds().size());
+    }
+
+    @Test
+    void planReadyCarriesTheValidationReport() throws Exception {
+        PlanSummary p = new PlanSummary();
+        p.header("run-01", "event-01", 23, 4, 2);
+        p.setRequestId("plan-02");
+        p.setValidationStatus("PASS");
+        ValidationInfo vi = new ValidationInfo();
+        vi.setStatus("PASS");
+        vi.setPackagesChecked(5);
+        vi.setDemandsCovered(72);
+        p.setValidationReport(vi);
+        PlanSummary back = assertInstanceOf(PlanReady.class, roundTrip(new PlanReady(p))).getPlan();
+        assertEquals(72, back.getValidationReport().getDemandsCovered());
+        assertTrue(back.getValidationReport().getViolations() == null || back.getValidationReport().getViolations().isEmpty());
+    }
 }

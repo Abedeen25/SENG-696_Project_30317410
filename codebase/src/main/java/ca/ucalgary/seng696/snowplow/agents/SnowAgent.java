@@ -58,7 +58,7 @@ public abstract class SnowAgent extends Agent {
 
     @Override
     protected MessageQueue createMessageQueue() {
-        return new ObservedMessageQueue(getLocalName(), ctx.bus());
+        return new ObservedMessageQueue(getLocalName(), ctx.bus(), ctx.quiet());
     }
 
     @Override
@@ -66,7 +66,7 @@ public abstract class SnowAgent extends Agent {
         getContentManager().registerLanguage(codec, FIPANames.ContentLanguage.FIPA_SL);
         getContentManager().registerOntology(SnowOntology.getInstance());
         setEnabledO2ACommunication(true, 0);
-        addBehaviour(new TickDispatcher(this, this::onTick));
+        addBehaviour(new TickDispatcher(this, this::onTick, () -> ctx.quiet().ack()));
         onSetup();
         registerWithDf();
     }
@@ -109,6 +109,16 @@ public abstract class SnowAgent extends Agent {
             lastState = text;
             ctx.bus().state(getLocalName(), text);
         }
+    }
+
+    /** Marks work that continues after the current behaviour returns, so the clock waits for it. */
+    public void busy(String purpose, boolean on) {
+        ctx.quiet().busy(getLocalName() + ":" + purpose, on);
+    }
+
+    /** Structured log record (A2 &sect;10.4) read back by the log replay; kind plus key=value payload. */
+    public void record(String kind, String payload) {
+        ctx.bus().record(getLocalName(), kind, payload);
     }
 
     protected void decision(String text) {

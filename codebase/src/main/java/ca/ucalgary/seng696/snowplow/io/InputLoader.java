@@ -54,7 +54,7 @@ public final class InputLoader {
     record ScenarioJson(int formatVersion, String name, long seed, int tickSeconds, int horizonTicks,
                         List<TickJson> ticks) { }
     record TickJson(int tick, Double snowfallCm, Double forecastCm, List<IncidentJson> incidents,
-                    List<ClearanceJson> clearances, List<Long> breakdowns) { }
+                    List<ClearanceJson> clearances, List<Long> breakdowns, List<Long> joins, List<Long> leaves) { }
     record IncidentJson(String occurrenceId, long edgeId, String category, String severity, String detection,
                         String note) { }
     record ClearanceJson(String occurrenceId, long edgeId) { }
@@ -114,7 +114,7 @@ public final class InputLoader {
                             HazardCategory.valueOf(i.category()), Severity.valueOf(i.severity()),
                             DetectionSource.valueOf(i.detection()), i.note())).toList(),
                     nonNull(t.clearances()).stream().map(c -> new ScriptedClearance(c.occurrenceId(), c.edgeId())).toList(),
-                    nonNull(t.breakdowns()))).toList();
+                    nonNull(t.breakdowns()), nonNull(t.joins()), nonNull(t.leaves()))).toList();
             return new StormScenario(s.name(), s.seed(), s.tickSeconds(), s.horizonTicks(), ticks);
         } catch (IllegalArgumentException | NullPointerException e) {
             throw new InputValidationException(file, List.of("invalid category/severity/detection value: " + e.getMessage()));

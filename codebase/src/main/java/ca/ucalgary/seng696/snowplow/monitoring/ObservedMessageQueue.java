@@ -1,6 +1,7 @@
 package ca.ucalgary.seng696.snowplow.monitoring;
 
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
+import ca.ucalgary.seng696.snowplow.simulation.Quiescence;
 import jade.core.MessageQueue;
 import jade.lang.acl.ACLMessage;
 import jade.lang.acl.MessageTemplate;
@@ -17,34 +18,61 @@ import java.util.LinkedList;
  * conversation the agent takes part in without touching the protocol behaviours.
  * Behaviour of the queue itself mirrors JADE's internal FIFO queue.</p>
  */
-public final class ObservedMessageQueue implements MessageQueue {
+public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mailbox {
 
     private static final int MAX_SUMMARY = 160;
 
     private final LinkedList<ACLMessage> list = new LinkedList<>();
     private final String owner;
     private final ActivityBus bus;
+    private final Quiescence quiet;
+    private final java.util.IdentityHashMap<ACLMessage, Long> arrival = new java.util.IdentityHashMap<>();
     private int maxSize;
 
-    public ObservedMessageQueue(String owner, ActivityBus bus) {
+    public ObservedMessageQueue(String owner, ActivityBus bus, Quiescence quiet) {
         this.owner = owner;
         this.bus = bus;
+        this.quiet = quiet;
+        if (quiet != null) {
+            quiet.register(this);
+        }
+    }
+
+    /** Barrier view: JADE locks the queue object for every access, so this does too. */
+    @Override
+    public synchronized boolean hasFreshMessage(long staleNanos) {
+        long now = System.nanoTime();
+        for (Long t : arrival.values()) {
+            if (now - t < staleNanos) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    private void consumed(ACLMessage m) {
+        arrival.remove(m);
     }
 
     @Override
     public void addFirst(ACLMessage msg) {
         // Used by Agent.putBack(): not a new delivery, so not reported again.
         list.addFirst(msg);
+        arrival.putIfAbsent(msg, 0L);
     }
 
     @Override
     public void addLast(ACLMessage msg) {
         if (maxSize != 0 && list.size() >= maxSize) {
-            list.removeFirst();
+            arrival.remove(list.removeFirst());
             bus.error(owner, "mailbox full; oldest message discarded");
         }
         list.addLast(msg);
+        arrival.put(msg, System.nanoTime());
         report(msg);
+        if (quiet != null) {
+            quiet.delivered();
+        }
     }
 
     private void report(ACLMessage msg) {
@@ -94,6 +122,7 @@ public final class ObservedMessageQueue implements MessageQueue {
             ACLMessage msg = it.next();
             if (pattern == null || pattern.match(msg)) {
                 it.remove();
+                consumed(msg);
                 return msg;
             }
         }
@@ -107,6 +136,7 @@ public final class ObservedMessageQueue implements MessageQueue {
             ACLMessage msg = it.next();
             if (pattern == null || pattern.match(msg)) {
                 it.remove();
+                consumed(msg);
                 if (result == null) {
                     result = new ArrayList<>(max);
                 }

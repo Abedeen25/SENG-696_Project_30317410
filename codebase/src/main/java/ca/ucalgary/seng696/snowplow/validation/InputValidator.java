@@ -205,9 +205,19 @@ public final class InputValidator {
                     p.add(id + ": clearance on unknown edge " + c.edgeId());
                 }
             }
+            for (Long plowId : t.joinPlowIds()) {
+                if (plowId == null || plowId < 0 || !plows.add(plowId)) {
+                    p.add(id + ": plow " + plowId + " cannot join (already in the fleet or invalid id)");
+                }
+            }
             for (Long plowId : t.breakdownPlowIds()) {
                 if (!plows.contains(plowId)) {
                     p.add(id + ": breakdown of unknown plow " + plowId);
+                }
+            }
+            for (Long plowId : t.leavePlowIds()) {
+                if (!plows.contains(plowId)) {
+                    p.add(id + ": unknown plow " + plowId + " cannot leave");
                 }
             }
         }

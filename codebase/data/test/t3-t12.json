@@ -1,0 +1,45 @@
+{
+ "formatVersion": 1,
+ "name": "T3/T12: trigger at 2.0 cm, permanent block, fresh ice after class 2",
+ "seed": 5,
+ "tickSeconds": 60,
+ "horizonTicks": 160,
+ "ticks": [
+  {
+   "tick": 0,
+   "snowfallCm": 0.5,
+   "forecastCm": 1.9
+  },
+  {
+   "tick": 3,
+   "snowfallCm": 0.0,
+   "forecastCm": 2.0
+  },
+  {
+   "tick": 5,
+   "incidents": [
+    {
+     "occurrenceId": "occ-block",
+     "edgeId": 19,
+     "category": "OBSTRUCTION",
+     "severity": "CRITICAL",
+     "detection": "OFFICIAL_FEED",
+     "note": "road closed for the season"
+    }
+   ]
+  },
+  {
+   "tick": 110,
+   "incidents": [
+    {
+     "occurrenceId": "occ-ice-late",
+     "edgeId": 50,
+     "category": "ICE",
+     "severity": "HIGH",
+     "detection": "OFFICIAL_FEED",
+     "note": "fresh ice reported by a road weather station"
+    }
+   ]
+  }
+ ]
+}

@@ -4,72 +4,55 @@ import org.junit.jupiter.api.Test;
 
 import java.io.IOException;
 import java.nio.file.Files;
-import java.nio.file.Path;
-import java.util.List;
-import java.util.stream.Stream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Boots the real JADE platform headless with the sample inputs and checks, from the CSV log,
- * that every agent registered, both weather subscriptions were accepted, the event opened at
- * the forecast trigger, the RequestPlan conversation delivered a validated plan, the packages
- * were auctioned and executed, and the event closed once every pass was done.
+ * The whole system on the sample storm (A2 &sect;12.5 demonstration as a test): startup and DF
+ * registration, threshold-triggered event, validated plan, Contract Net awards, service passes and
+ * a depot refill, new snow generations, black ice sensed by a Plow, a stalled vehicle from the
+ * official feed with its clearance, a Plow breakdown, residual re-planning and re-auction, guarded
+ * closure, metrics and a log that replays to the final World (T8, T9). Also renders the GUI.
  */
 class PlatformSmokeTest {
 
     @Test
-    void platformBootsAndAgentsConverse() throws IOException {
-        Path out = Files.createTempDirectory("snowplow-smoke");
-        Path png = out.resolve("monitor.png");
-        int code = Main.run(new String[]{"--headless", "--ticks", "130", "--tick-ms", "15", "--port", "1299",
-                "--out", out.toString(), "--snapshot", png.toString()}, false);
-        assertEquals(0, code, "run exit code");
+    void sixHourStormRunsToClosureWithEveryDisruptionRepaired() throws IOException {
+        RunHarness r = RunHarness.run("--snapshot", System.getProperty("java.io.tmpdir") + "/snowplow-smoke.png");
+        assertTrue(Files.size(java.nio.file.Path.of(System.getProperty("java.io.tmpdir"), "snowplow-smoke.png")) > 10_000,
+                "network snapshot rendered");
 
-        Path csv;
-        try (Stream<Path> s = Files.walk(out)) {
-            csv = s.filter(p -> p.getFileName().toString().equals("events.csv")).findFirst().orElseThrow();
+        for (String agent : new String[]{"weather", "planner", "hazard-monitor", "plow-1", "plow-2", "plow-3", "orchestrator"}) {
+            assertTrue(r.has("LIFECYCLE," + agent + ",", "registered"), agent + " registered with the DF");
         }
-        List<String> log = Files.readAllLines(csv);
-        assertTrue(Files.exists(out.resolve("snowplow.db")), "SQLite store written");
-        // The monitor (district map + route board, and the ACL message tab) renders off-screen.
-        assertTrue(Files.size(png) > 10_000, "map snapshot rendered");
-        assertTrue(Files.size(out.resolve("monitor-messages.png")) > 10_000, "messages snapshot rendered");
+        assertTrue(r.has("DECISION,orchestrator,", "opened event-01"), "event opened at the trigger");
+        assertEquals(1, r.lines("DECISION,orchestrator,", "opened event-01").size(), "exactly one event");
+        assertTrue(r.has("MESSAGE,planner,orchestrator,INFORM,fipa-request", "PlanReady"), "validated plan");
+        assertTrue(r.has("MESSAGE,orchestrator,plow-1,ACCEPT-PROPOSAL,fipa-contract-net", "asg-001"), "first award");
+        assertTrue(r.has("MESSAGE,plow-1,orchestrator,INFORM,snow-progress-v1", "AtNode"), "progress with position");
+        assertTrue(r.has("refilling salt at the depot first"), "a depot refill happened");
+        assertTrue(r.has("DECISION,weather,", "new generation"), "snow generations created new work");
 
-        for (String agent : List.of("weather", "planner", "hazard-monitor", "plow-1", "plow-2", "plow-3", "orchestrator")) {
-            assertTrue(contains(log, "LIFECYCLE," + agent + ",", "registered"), agent + " registered with DF");
-        }
-        assertTrue(contains(log, "DECISION,weather,", "subscription from orchestrator"), "orchestrator subscribed");
-        assertTrue(contains(log, "DECISION,weather,", "subscription from hazard-monitor"), "monitor subscribed");
-        assertTrue(contains(log, "DECISION,orchestrator,", "opened event-01"), "event opened at trigger");
-        assertTrue(contains(log, "MESSAGE,orchestrator,planner,REQUEST,fipa-request", "ComputePlan"), "plan requested");
-        assertTrue(contains(log, "MESSAGE,planner,orchestrator,AGREE,fipa-request", ""), "planner agreed");
-        assertTrue(contains(log, "DECISION,planner,", "validated package"), "planner built a validated plan");
-        assertTrue(contains(log, "MESSAGE,planner,orchestrator,INFORM,fipa-request", "PlanReady"), "PlanReady sent");
-        assertTrue(contains(log, "DECISION,orchestrator,", "plan-01 accepted"), "plan published on route board");
-        // Allocation (UC-O2): Contract Net per package, awards in priority order.
-        assertTrue(contains(log, "MESSAGE,orchestrator,plow-1,CFP,fipa-contract-net", "ExecutePackage"), "CFP sent");
-        assertTrue(contains(log, "MESSAGE,plow-1,orchestrator,PROPOSE,fipa-contract-net", "BidOffered"), "bid sent");
-        assertTrue(contains(log, "MESSAGE,orchestrator,plow-1,ACCEPT-PROPOSAL,fipa-contract-net", "asg-001"),
-                "equal bids: plow-1 wins the first package");
-        assertTrue(contains(log, "DECISION,orchestrator,", "awarded pkg-01 to plow-1"), "first award logged");
-        // Execution (UC-P2): progress stream, Done result after depot return, closure.
-        assertTrue(contains(log, "MESSAGE,plow-1,orchestrator,INFORM,snow-progress-v1", "ProgressRecorded"),
-                "progress reported");
-        assertTrue(contains(log, "MESSAGE,plow-1,orchestrator,INFORM,fipa-contract-net", "done"),
-                "final Contract Net result");
-        assertTrue(contains(log, "DECISION,orchestrator,", "class-1 passes complete"), "T1 recorded");
-        assertTrue(contains(log, "DECISION,orchestrator,", "CLOSED"), "event closed");
-        String metrics = Files.readString(csv.resolveSibling("metrics.txt"));
-        assertTrue(metrics.contains("outcome=CLOSED"), metrics);
-        assertTrue(metrics.contains("coverage=1.000"), metrics);
-        assertTrue(metrics.contains("assignments.completed=5"), metrics);
-        assertTrue(log.stream().noneMatch(l -> l.contains(",ERROR,")), "no ERROR records:\n" + String.join("\n",
-                log.stream().filter(l -> l.contains(",ERROR,")).toList()));
-    }
+        // 1. black ice sensed by a Plow → verified → one class-1 pass → resolved after service
+        assertTrue(r.has("MESSAGE,", "hazard-monitor,INFORM,snow-observation-v1", "ICE"), "ice observation sent");
+        assertTrue(r.has("DECISION,orchestrator,", "ICE on edge 15 → VERIFIED"), "ice verified");
+        assertEquals("1", r.metric("passes.iceDemands"), "exactly one ice pass");
+        assertTrue(r.has("DECISION,orchestrator,", "RESOLVED (its ice pass"), "ice resolved by its service pass");
+        // 2. stalled vehicle from the official feed → block → revocation → clearance lifts the block
+        assertTrue(r.has("DECISION,orchestrator,", "STALLED_VEHICLE on edge 4 → VERIFIED"), "block verified");
+        assertTrue(r.has("RECORD,orchestrator,", "OVERRIDE", "kind=BLOCK;action=APPLY"), "block applied");
+        assertTrue(r.has("RECORD,orchestrator,", "OVERRIDE", "action=END"), "block lifted after clearance");
+        // 3. breakdown → failure with unfinished work → residual re-plan
+        assertTrue(r.has("DECISION,plow-2,", "scripted breakdown at tick 200"), "plow-2 broke down");
+        assertTrue(r.has("RECORD,orchestrator,", "DISRUPTION", "kind=BREAKDOWN"), "breakdown repaired");
+        assertTrue(r.has("DECISION,orchestrator,", "repair transaction"), "repair transaction ran");
 
-    private static boolean contains(List<String> log, String prefix, String text) {
-        return log.stream().anyMatch(l -> l.contains(prefix) && l.contains(text));
+        assertEquals("CLOSED", r.metric("event.status"), "event closed");
+        assertEquals("1.000", r.metric("coverage"), "every pass of the event done");
+        assertEquals("0", r.metric("awardOrderViolations"), "award gate respected (FR6)");
+        assertEquals("0", r.metric("watchdogTimeouts"), "every phase settled");
+        assertTrue(r.replayDiff().isEmpty(), "log replays to the final World (T9): " + r.replayDiff());
+        assertTrue(r.errors().isEmpty(), "no ERROR records:\n" + String.join("\n", r.errors()));
     }
 }

@@ -1,56 +1,82 @@
 package ca.ucalgary.seng696.snowplow.simulation;
 
+import ca.ucalgary.seng696.snowplow.domain.ScenarioTick;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityBus;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityEvent;
 import ca.ucalgary.seng696.snowplow.monitoring.ActivityType;
 import jade.wrapper.AgentController;
 import jade.wrapper.StaleProxyException;
 
+import java.util.ArrayList;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
+import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.function.IntConsumer;
 
 /**
- * Common simulation clock (A2 &sect;3.4). One logical tick = scenario tickSeconds; wall pacing
- * is configurable. Ticks are delivered to agents as {@link TickNotice} objects via JADE O2A.
+ * Common simulation clock (A2 &sect;3.4). One logical tick = scenario tickSeconds. Each tick is
+ * announced as six ordered {@link Phase phases}; after each phase the clock waits on the
+ * {@link Quiescence} barrier (every agent acknowledged, no pending work, no undelivered
+ * messages) before announcing the next one. Wall pacing only adds a pause between ticks, so
+ * runs are repeatable whatever the speed (NFR6, T11).
  *
- * <p>TODO(A2 &sect;3.4): the six ordered phases per tick with phase-completion acknowledgements
- * before advancing, so runs are repeatable independent of wall pacing (NFR6, T11).</p>
+ * <p>Ticks reach agents as {@link TickNotice} objects through JADE O2A, so the clock adds no
+ * ACL traffic. Wall-clock watchdogs remain: a phase that does not settle within
+ * {@code phaseTimeoutMillis} is reported and the run continues.</p>
  */
 public final class ClockService implements Runnable {
 
     public static final String NAME = "clock";
 
+    /** Runtime work at a tick boundary, before the WEATHER phase (scenario conditions, joins). */
+    public interface TickHook {
+        void beforeTick(int tick, ScenarioTick entry);
+    }
+
     private final ScenarioReader scenario;
     private final ActivityBus bus;
+    private final Quiescence quiet;
     private final int lastTick;
     private final int tickSeconds;
+    private final long phaseTimeoutMillis;
     private volatile long tickWallMillis;
     private volatile boolean paused;
     private volatile boolean stopped;
     private volatile int currentTick = -1;
+    private volatile Phase currentPhase;
     private Map<String, AgentController> agents = Map.of();
+    private TickHook hook = (t, e) -> { };
     private final List<IntConsumer> tickListeners = new CopyOnWriteArrayList<>();
     private final CountDownLatch finished = new CountDownLatch(1);
-    private final java.util.Set<String> unreachable = new java.util.HashSet<>();
+    private final Set<String> unreachable = new HashSet<>();
+    private int timeouts;
     private Thread thread;
 
-    public ClockService(ScenarioReader scenario, ActivityBus bus, long tickWallMillis, Integer maxTicks) {
+    public ClockService(ScenarioReader scenario, ActivityBus bus, Quiescence quiet, long tickWallMillis,
+                        Integer maxTicks, long phaseTimeoutMillis) {
         this.scenario = scenario;
         this.bus = bus;
+        this.quiet = quiet;
         this.tickWallMillis = tickWallMillis;
         this.tickSeconds = scenario.scenario().tickSeconds();
+        this.phaseTimeoutMillis = phaseTimeoutMillis;
         int horizon = scenario.scenario().horizonTicks();
         this.lastTick = (maxTicks == null ? horizon : Math.min(horizon, maxTicks)) - 1;
     }
 
+    /** @param agents live map of application agents (agents joining later are added to it) */
     public void start(Map<String, AgentController> agents) {
         this.agents = agents;
         thread = new Thread(this, "simulation-clock");
         thread.setDaemon(true);
         thread.start();
+    }
+
+    public void setHook(TickHook hook) {
+        this.hook = hook;
     }
 
     @Override
@@ -64,17 +90,20 @@ public final class ClockService implements Runnable {
                 currentTick = t;
                 bus.setCurrentTick(t);
                 bus.publish(ActivityEvent.of(ActivityType.TICK, NAME, "tick " + t + " (" + clockText(t) + ")"));
-                TickNotice notice = new TickNotice(t, t * tickSeconds, scenario.entryAt(t).breakdownPlowIds(),
-                        scenario.sensedIncidentsAt(t), t == lastTick);
-                for (Map.Entry<String, AgentController> e : agents.entrySet()) {
-                    if (unreachable.contains(e.getKey())) {
-                        continue;
+                ScenarioTick entry = scenario.entryAt(t);
+                hook.beforeTick(t, entry);
+                for (Phase phase : Phase.values()) {
+                    if (stopped) {
+                        break;
                     }
-                    try {
-                        e.getValue().putO2AObject(notice, AgentController.ASYNC);
-                    } catch (StaleProxyException ex) {
-                        unreachable.add(e.getKey());
-                        bus.error(NAME, e.getKey() + " is gone; no further ticks delivered to it (" + ex.getMessage() + ")");
+                    currentPhase = phase;
+                    TickNotice notice = new TickNotice(t, phase, t * tickSeconds, tickSeconds,
+                            entry.breakdownPlowIds(), entry.leavePlowIds(), t == lastTick);
+                    long expected = quiet.acks() + deliver(notice);
+                    if (!quiet.await(expected, phaseTimeoutMillis, () -> stopped)) {
+                        timeouts++;
+                        bus.error(NAME, "tick " + t + " phase " + phase + " did not settle within "
+                                + phaseTimeoutMillis + " ms (pending: " + quiet.busyKeys() + "); continuing");
                     }
                 }
                 for (IntConsumer l : tickListeners) {
@@ -89,6 +118,28 @@ public final class ClockService implements Runnable {
         } finally {
             finished.countDown();
         }
+    }
+
+    /** Puts the notice in every live agent's O2A queue; returns how many acknowledgements to expect. */
+    private int deliver(TickNotice notice) {
+        List<Map.Entry<String, AgentController>> targets;
+        synchronized (agents) {
+            targets = new ArrayList<>(agents.entrySet());
+        }
+        int n = 0;
+        for (Map.Entry<String, AgentController> e : targets) {
+            if (unreachable.contains(e.getKey())) {
+                continue;
+            }
+            try {
+                e.getValue().putO2AObject(notice, AgentController.ASYNC);
+                n++;
+            } catch (StaleProxyException ex) {
+                unreachable.add(e.getKey());
+                bus.error(NAME, e.getKey() + " is gone; no further ticks delivered to it (" + ex.getMessage() + ")");
+            }
+        }
+        return n;
     }
 
     private synchronized void waitWhilePaused() throws InterruptedException {
@@ -131,12 +182,21 @@ public final class ClockService implements Runnable {
         return currentTick;
     }
 
+    public Phase currentPhase() {
+        return currentPhase;
+    }
+
     public int lastTick() {
         return lastTick;
     }
 
     public int tickSeconds() {
         return tickSeconds;
+    }
+
+    /** Number of phases that hit the watchdog (0 in a clean, repeatable run). */
+    public int timeouts() {
+        return timeouts;
     }
 
     /** Simulated time since storm start as H:MM. */

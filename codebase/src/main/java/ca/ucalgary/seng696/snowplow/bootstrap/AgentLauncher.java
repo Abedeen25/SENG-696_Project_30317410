@@ -15,6 +15,7 @@ import jade.wrapper.ContainerController;
 import jade.wrapper.StaleProxyException;
 
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -31,7 +32,7 @@ public final class AgentLauncher {
     private static final long STEP_TIMEOUT_MS = 15_000;
 
     private final RunContext ctx;
-    private final Map<String, AgentController> controllers = new LinkedHashMap<>();
+    private final Map<String, AgentController> controllers = java.util.Collections.synchronizedMap(new LinkedHashMap<>());
     private ContainerController main;
 
     public AgentLauncher(RunContext ctx) {
@@ -62,7 +63,7 @@ public final class AgentLauncher {
         for (Long id : ctx.inputs().fleet().plowIds()) {
             start(SnowVocabulary.plowName(id), new PlowAgent(ctx, id));
         }
-        for (String name : controllers.keySet()) {
+        for (String name : List.copyOf(controllers.keySet())) {
             awaitRegistered(name);
         }
 
@@ -72,11 +73,24 @@ public final class AgentLauncher {
         if (!ctx.await(() -> ctx.subscriberCount() >= 2, STEP_TIMEOUT_MS)) {
             throw new IllegalStateException("weather subscriptions incomplete (" + ctx.subscriberCount() + "/2)");
         }
+        if (!ctx.await(() -> ctx.isReady("plow-directory"), STEP_TIMEOUT_MS)) {
+            throw new IllegalStateException("the orchestrator did not receive the plow directory from the DF");
+        }
 
         if (ctx.config().getBool("jade.sniffer")) {
             String targets = String.join(";", controllers.keySet());
             main.createNewAgent("sniffer", "jade.tools.sniffer.Sniffer", new Object[]{targets}).start();
         }
+    }
+
+    /** FR14: starts a Plow that joins the fleet at a tick boundary and waits for its DF registration. */
+    public void startPlow(long plowId) throws Exception {
+        String name = SnowVocabulary.plowName(plowId);
+        if (controllers.containsKey(name)) {
+            return;
+        }
+        start(name, new PlowAgent(ctx, plowId));
+        awaitRegistered(name);
     }
 
     private void start(String name, Agent agent) throws StaleProxyException {

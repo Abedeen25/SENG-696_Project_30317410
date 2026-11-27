@@ -27,6 +27,10 @@ public final class RouteExecution {
 
         /** A SERVICE traversal finished within tick {@code tick}. */
         void serviced(RouteStep step, int tick);
+
+        /** The Plow has just entered the step's edge (used for sensing). */
+        default void entered(RouteStep step, int tick) {
+        }
     }
 
     public enum Outcome { RUNNING, FINISHED, STOPPED }
@@ -39,6 +43,7 @@ public final class RouteExecution {
     private boolean onEdge;
     private double elapsedS;
     private double distanceDoneM;
+    private double serviceDoneM;
     private int servicedCount;
     private final int serviceTotal;
     private Outcome outcome = Outcome.RUNNING;
@@ -76,12 +81,17 @@ public final class RouteExecution {
                 }
                 onEdge = true;
                 elapsedS = 0;
+                hooks.entered(step, tick);
             }
             double duration = duration(step, e);
             double need = duration - elapsedS;
             if (budget + 1e-9 >= need) {
                 budget -= need;
-                distanceDoneM += e.lengthM() * (1 - elapsedS / duration);
+                double part = e.lengthM() * (1 - elapsedS / duration);
+                distanceDoneM += part;
+                if (step.mode() == StepMode.SERVICE) {
+                    serviceDoneM += part;
+                }
                 onEdge = false;
                 elapsedS = 0;
                 index++;
@@ -93,7 +103,11 @@ public final class RouteExecution {
                     outcome = Outcome.FINISHED;
                 }
             } else {
-                distanceDoneM += e.lengthM() * (budget / duration);
+                double part = e.lengthM() * (budget / duration);
+                distanceDoneM += part;
+                if (step.mode() == StepMode.SERVICE) {
+                    serviceDoneM += part;
+                }
                 elapsedS += budget;
                 budget = 0;
             }
@@ -162,6 +176,21 @@ public final class RouteExecution {
 
     public double distanceDoneM() {
         return distanceDoneM;
+    }
+
+    /** Metres driven on SERVICE steps (plowing); the rest of {@link #distanceDoneM} is deadhead. */
+    public double serviceDoneM() {
+        return serviceDoneM;
+    }
+
+    /** Index of the last fully completed step, or -1. */
+    public int lastCompletedStep() {
+        return index - 1;
+    }
+
+    /** Demand of the SERVICE step currently being driven, or null. */
+    public String currentDemandId() {
+        return onEdge ? pkg.steps().get(index).demandId() : null;
     }
 
     /** Demand ids of SERVICE steps not yet completed; a partly driven edge is not credited. */

@@ -66,6 +66,12 @@ public final class ActivityBus implements AutoCloseable {
         publish(ActivityEvent.of(ActivityType.DECISION, agent, summary));
     }
 
+    /** Structured record: {@code kind} in the summary, {@code key=value;…} payload in the detail. */
+    public void record(String agent, String kind, String payload) {
+        publish(new ActivityEvent(null, 0, -1, java.time.Instant.now(), ActivityType.RECORD, agent, null, null,
+                null, null, false, kind, payload));
+    }
+
     public void error(String agent, String summary) {
         publish(ActivityEvent.of(ActivityType.ERROR, agent, summary));
     }

@@ -5,6 +5,7 @@ import ca.ucalgary.seng696.snowplow.ontology.ComputePlan;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import jade.content.ContentElement;
 import jade.content.onto.basic.Action;
+import jade.core.behaviours.SimpleBehaviour;
 import jade.domain.FIPAAgentManagement.NotUnderstoodException;
 import jade.domain.FIPAAgentManagement.RefuseException;
 import jade.domain.FIPANames;
@@ -12,40 +13,45 @@ import jade.lang.acl.ACLMessage;
 import jade.lang.acl.MessageTemplate;
 import jade.proto.AchieveREResponder;
 
-import java.util.function.BiFunction;
-import java.util.function.Function;
-
 /**
  * RequestPlan, Planner side (A2 Table 8, UC-R1): agree, then inform PlanReady or failure.
  *
- * <p>TODO(A2 &sect;5.2): run construction in a worker future with cooperative cancellation so the
- * agent thread stays responsive; enforce the wall budget including validation.</p>
+ * <p>The agent thread never waits for the computation (A2 &sect;13 risk "computation that blocks
+ * the JADE scheduler"): after AGREE, a registered result-notification behaviour starts the
+ * worker and polls it every few milliseconds, then hands the finished INFORM/FAILURE to the
+ * protocol.</p>
  */
 public class PlanRequestResponder extends AchieveREResponder {
 
-    private final SnowAgent planner;
-    private final Function<ComputePlan, String> admit;
-    private final BiFunction<ACLMessage, ComputePlan, ACLMessage> compute;
+    /** The planner's side of the conversation. */
+    public interface Planner {
+        /** Null to agree, or a refusal reason. */
+        String admit(ComputePlan cp);
 
-    /**
-     * @param admit   returns null to accept, or a refusal reason
-     * @param compute builds the INFORM/FAILURE result for an admitted request
-     */
-    public PlanRequestResponder(SnowAgent planner, Function<ComputePlan, String> admit,
-                                BiFunction<ACLMessage, ComputePlan, ACLMessage> compute) {
+        /** Starts the bounded computation in the worker. */
+        void start(ComputePlan cp);
+
+        /** The result notification once the worker is done (or its budget expired), else null. */
+        ACLMessage poll(ACLMessage request, ComputePlan cp);
+    }
+
+    private final SnowAgent planner;
+    private final Planner logic;
+
+    public PlanRequestResponder(SnowAgent planner, Planner logic) {
         super(planner, MessageTemplate.and(
                 MessageTemplate.MatchProtocol(FIPANames.InteractionProtocol.FIPA_REQUEST),
                 MessageTemplate.and(MessageTemplate.MatchPerformative(ACLMessage.REQUEST),
                         MessageTemplate.MatchOntology(SnowVocabulary.ONTOLOGY_NAME))));
         this.planner = planner;
-        this.admit = admit;
-        this.compute = compute;
+        this.logic = logic;
+        registerPrepareResultNotification(new Poller());
     }
 
     @Override
     protected ACLMessage handleRequest(ACLMessage request) throws NotUnderstoodException, RefuseException {
         ComputePlan cp = decode(request);
-        String refusal = admit.apply(cp);
+        String refusal = logic.admit(cp);
         if (refusal != null) {
             throw new RefuseException(refusal);
         }
@@ -54,15 +60,51 @@ public class PlanRequestResponder extends AchieveREResponder {
         return agree;
     }
 
-    @Override
-    protected ACLMessage prepareResultNotification(ACLMessage request, ACLMessage response) {
-        try {
-            return compute.apply(request, decode(request));
-        } catch (NotUnderstoodException e) {
-            ACLMessage f = request.createReply();
-            f.setPerformative(ACLMessage.FAILURE);
-            f.setContent(e.getMessage());
-            return f;
+    /** Result-notification state: start the worker, then poll without blocking the agent. */
+    private final class Poller extends SimpleBehaviour {
+        private ACLMessage request;
+        private ComputePlan cp;
+        private boolean finished;
+
+        @Override
+        public void onStart() {
+            finished = false;
+            request = (ACLMessage) getDataStore().get(REQUEST_KEY);
+            try {
+                cp = decode(request);
+                logic.start(cp);
+            } catch (NotUnderstoodException e) {
+                ACLMessage f = request.createReply();
+                f.setPerformative(ACLMessage.FAILURE);
+                f.setContent(e.getMessage());
+                getDataStore().put(RESULT_NOTIFICATION_KEY, f);
+                finished = true;
+            }
+        }
+
+        @Override
+        public void action() {
+            if (finished) {
+                return;
+            }
+            ACLMessage result = logic.poll(request, cp);
+            if (result == null) {
+                block(5);
+                return;
+            }
+            getDataStore().put(RESULT_NOTIFICATION_KEY, result);
+            finished = true;
+        }
+
+        @Override
+        public boolean done() {
+            return finished;
+        }
+
+        @Override
+        public int onEnd() {
+            reset();
+            return super.onEnd();
         }
     }
 

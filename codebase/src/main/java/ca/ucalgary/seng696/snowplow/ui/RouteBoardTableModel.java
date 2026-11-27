@@ -24,6 +24,7 @@ final class RouteBoardTableModel extends AbstractTableModel {
 
     private static final String[] COLUMNS = {"Package", "Class", "Passes", "Steps", "Distance (km)",
             "Deadhead", "Salt (kg)", "Status", "Holder", "Done"};
+    private boolean showHistory;
 
     private final StreetNetwork network;
     private List<RoutePackage> rows = List.of();
@@ -38,12 +39,28 @@ final class RouteBoardTableModel extends AbstractTableModel {
     }
 
     /** Pulls the board; returns true when a new plan revision replaced the rows. */
+    void setShowHistory(boolean show) {
+        showHistory = show;
+        revision = -1; // force a rebuild on the next refresh
+    }
+
     boolean refresh(RouteBoard board, Collection<ServiceReceipt> receipts) {
         boolean newPlan = board.revision() != revision || !Objects.equals(board.planId(), planId);
-        if (newPlan) {
+        // Newest revision first; ended packages of older revisions only with the history toggle.
+        List<RoutePackage> next = new ArrayList<>(board.allPackages().stream().filter(p -> {
+            RouteBoard.PackageStatus s = board.status(p.packageId());
+            boolean live = board.revisionOf(p.packageId()) == board.revision() || s == RouteBoard.PackageStatus.OPEN
+                    || s == RouteBoard.PackageStatus.AWARDED;
+            return live || showHistory;
+        }).toList());
+        next.sort(java.util.Comparator.comparingInt((RoutePackage p) -> -board.revisionOf(p.packageId()))
+                .thenComparing(RoutePackage::packageId));
+        if (newPlan || !next.equals(rows)) {
+            newPlan = newPlan || next.size() != rows.size();
             planId = board.planId();
             revision = board.revision();
-            rows = board.packages();
+            rows = next;
+            newPlan = true;
         }
         List<Assignment> assignments = board.assignments();
         status.clear();
@@ -74,7 +91,7 @@ final class RouteBoardTableModel extends AbstractTableModel {
     }
 
     String planLabel() {
-        return planId == null ? "no plan yet" : planId + " (revision " + revision + ")";
+        return planId == null ? "no plan yet" : "newest " + planId + " (revision " + revision + ")";
     }
 
     @Override

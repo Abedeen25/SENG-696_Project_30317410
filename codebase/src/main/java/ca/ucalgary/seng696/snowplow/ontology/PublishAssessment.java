@@ -12,6 +12,8 @@ public class PublishAssessment extends SnowContent implements AgentAction {
     private String severity;
     private double confidence;
     private String suggestedEffect;
+    private String previousCandidateId;
+    private java.util.List<String> evidenceIds = new java.util.ArrayList<>();
 
     public String getHazardId() { return hazardId; }
     public void setHazardId(String hazardId) { this.hazardId = hazardId; }
@@ -25,6 +27,10 @@ public class PublishAssessment extends SnowContent implements AgentAction {
     public void setSeverity(String severity) { this.severity = severity; }
     public double getConfidence() { return confidence; }
     public void setConfidence(double confidence) { this.confidence = confidence; }
+    public String getPreviousCandidateId() { return previousCandidateId; }
+    public void setPreviousCandidateId(String previousCandidateId) { this.previousCandidateId = previousCandidateId; }
+    public java.util.List<String> getEvidenceIds() { return evidenceIds; }
+    public void setEvidenceIds(java.util.List<String> evidenceIds) { this.evidenceIds = evidenceIds; }
     public String getSuggestedEffect() { return suggestedEffect; }
     public void setSuggestedEffect(String suggestedEffect) { this.suggestedEffect = suggestedEffect; }
 }

@@ -1,0 +1,26 @@
+{
+ "formatVersion": 1,
+ "name": "T10: a plow joins and another leaves at tick boundaries",
+ "seed": 7,
+ "tickSeconds": 60,
+ "horizonTicks": 120,
+ "ticks": [
+  {
+   "tick": 0,
+   "snowfallCm": 0.5,
+   "forecastCm": 2.4
+  },
+  {
+   "tick": 10,
+   "joins": [
+    4
+   ]
+  },
+  {
+   "tick": 15,
+   "leaves": [
+    3
+   ]
+  }
+ ]
+}

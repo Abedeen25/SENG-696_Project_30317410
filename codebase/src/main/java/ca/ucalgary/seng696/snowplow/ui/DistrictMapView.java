@@ -9,6 +9,8 @@ import ca.ucalgary.seng696.snowplow.domain.RouteStep;
 import ca.ucalgary.seng696.snowplow.domain.ServiceDemand;
 import ca.ucalgary.seng696.snowplow.domain.StepMode;
 import ca.ucalgary.seng696.snowplow.domain.StreetNetwork;
+import ca.ucalgary.seng696.snowplow.domain.HazardStatus;
+import ca.ucalgary.seng696.snowplow.environment.HazardBoard;
 import ca.ucalgary.seng696.snowplow.environment.World;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 
@@ -58,6 +60,7 @@ final class DistrictMapView extends JComponent {
     private Color ROUTE;
     private Color GOOD;
     private Color CRITICAL;
+    private Color WARNING;
 
     private void colors() {
         Theme.Palette p = Theme.p();
@@ -69,6 +72,7 @@ final class DistrictMapView extends JComponent {
         ROUTE = p.ask();
         GOOD = p.good();
         CRITICAL = p.critical();
+        WARNING = p.warning();
     }
 
     private static final int MARGIN = 28;
@@ -76,7 +80,7 @@ final class DistrictMapView extends JComponent {
     private static final double PLOW_DX = 22;
     private static final double PLOW_DY = 22;
     private static final double PLOW_STEP = 33;
-    private static final int LEGEND_H = 46;
+    private static final int LEGEND_H = 66;
     private static final double LANE_OFFSET = 3.5;
 
     private final StreetNetwork network;
@@ -110,7 +114,54 @@ final class DistrictMapView extends JComponent {
         setPreferredSize(new Dimension(640, 420));
         setOpaque(true);
         ToolTipManager.sharedInstance().registerComponent(this);
+        // Zoom with the wheel (about the cursor), pan by dragging, double-click to reset.
+        java.awt.event.MouseAdapter nav = new java.awt.event.MouseAdapter() {
+            private java.awt.Point last;
+
+            @Override
+            public void mousePressed(MouseEvent e) {
+                last = e.getPoint();
+            }
+
+            @Override
+            public void mouseDragged(MouseEvent e) {
+                if (last != null) {
+                    panX += e.getX() - last.x;
+                    panY += e.getY() - last.y;
+                    last = e.getPoint();
+                    repaint();
+                }
+            }
+
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                if (e.getClickCount() == 2) {
+                    zoom = 1;
+                    panX = 0;
+                    panY = 0;
+                    repaint();
+                }
+            }
+
+            @Override
+            public void mouseWheelMoved(java.awt.event.MouseWheelEvent e) {
+                double z = Math.max(1, Math.min(8, zoom * Math.pow(1.15, -e.getPreciseWheelRotation())));
+                fit();
+                // keep the point under the cursor in place
+                panX = e.getX() - (e.getX() - offX) * (z / zoom) - (offX - panX);
+                panY = e.getY() - (e.getY() - offY) * (z / zoom) - (offY - panY);
+                zoom = z;
+                repaint();
+            }
+        };
+        addMouseListener(nav);
+        addMouseMotionListener(nav);
+        addMouseWheelListener(nav);
     }
+
+    private double zoom = 1;
+    private double panX;
+    private double panY;
 
     void setSelectedPackage(RoutePackage p) {
         selected = p;
@@ -129,12 +180,15 @@ final class DistrictMapView extends JComponent {
 
     private void fit() {
         double w = Math.max(1, getWidth() - 2 * MARGIN);
-        double h = Math.max(1, getHeight() - 2 * MARGIN - LEGEND_H - 30);
+        double h = Math.max(1, getHeight() - 2 * MARGIN - LEGEND_H - 30 - PLOW_DY - PLOW_SIZE / 2);
         double spanX = Math.max(1e-9, maxX - minX);
         double spanY = Math.max(1e-9, maxY - minY);
-        scale = Math.min(w / spanX, h / spanY);
-        offX = MARGIN + (w - spanX * scale) / 2;
-        offY = MARGIN + 30 + (h - spanY * scale) / 2;
+        double base = Math.min(w / spanX, h / spanY);
+        double cx = MARGIN + w / 2;
+        double cy = MARGIN + 30 + h / 2;
+        scale = base * zoom;
+        offX = cx - spanX * scale / 2 + panX;
+        offY = cy - spanY * scale / 2 + panY;
     }
 
     private Point2D at(Node n) {
@@ -239,6 +293,7 @@ final class DistrictMapView extends JComponent {
         g.draw(new Rectangle2D.Double(depot.getX() - 7, depot.getY() - 7, 14, 14));
         label(g, "Depot", depot.getX() + 10, depot.getY() - 9, INK, true);
 
+        drawHazards(g);
         drawPlows(g);
         drawTitle(g, demand);
         drawLegend(g);
@@ -278,14 +333,74 @@ final class DistrictMapView extends JComponent {
             double x = e.getValue().getX();
             double y = e.getValue().getY();
             boolean failed = p.status() == PlowStatus.FAILED;
+            boolean idle = p.status() == PlowStatus.IDLE || p.status() == PlowStatus.LEFT;
             AgentAvatar.paint(g, SnowVocabulary.plowName(p.plowId()), x, y, PLOW_SIZE,
-                    failed ? AgentAvatar.Activity.FAILED
-                            : p.status() == PlowStatus.IDLE ? AgentAvatar.Activity.IDLE : AgentAvatar.Activity.ACTIVE, 0);
+                    failed ? AgentAvatar.Activity.FAILED : idle ? AgentAvatar.Activity.IDLE : AgentAvatar.Activity.ACTIVE, 0);
+            if (p.status() == PlowStatus.RETURNING) {
+                label(g, "↩ returning", x - PLOW_SIZE / 2, y + PLOW_SIZE / 2 + 14, INK_2, false);
+            }
             if (failed) {
                 label(g, "\u2715 plow-" + p.plowId() + " failed", x - PLOW_SIZE / 2, y + PLOW_SIZE / 2 + 14,
                         CRITICAL, true);
             }
         }
+    }
+
+    /** Hazards from the shared register: icon + status label, never colour alone. */
+    private void drawHazards(Graphics2D g) {
+        Map<Long, Integer> perEdge = new HashMap<>();
+        for (HazardBoard.Entry h : world.hazards().all()) {
+            DirectedEdge e = network.edge(h.edgeId());
+            if (e == null) {
+                continue;
+            }
+            int i = perEdge.merge(h.edgeId(), 1, Integer::sum) - 1;
+            Point2D m = mid(lane(e));
+            double x = m.getX() + 12 + i * 20;
+            double y = hazardY(m);
+            hazardIcon(g, h, x, y, 16);
+            if (h.status() != HazardStatus.DISMISSED) {
+                String text = h.category().name().toLowerCase().replace('_', ' ') + " · " + statusWord(h.status());
+                label(g, text, x + 11, y + 4, h.status() == HazardStatus.RESOLVED ? INK_2 : INK, false);
+            }
+        }
+    }
+
+    /** Above the lane, or below it near the top so the marker never covers the title. */
+    private static double hazardY(Point2D m) {
+        return m.getY() - 14 < 64 ? m.getY() + 16 : m.getY() - 14;
+    }
+
+    private static String statusWord(HazardStatus s) {
+        return switch (s) {
+            case NEW -> "under review";
+            case VERIFIED -> "verified";
+            case DISMISSED -> "dismissed";
+            case RESOLVED -> "resolved";
+        };
+    }
+
+    private void hazardIcon(Graphics2D g, HazardBoard.Entry h, double cx, double cy, double d) {
+        Color c = switch (h.status()) {
+            case NEW -> WARNING;
+            case VERIFIED -> CRITICAL;
+            case RESOLVED -> GOOD;
+            case DISMISSED -> AXIS;
+        };
+        g.setColor(SURFACE);
+        g.fill(new Ellipse2D.Double(cx - d / 2 - 2, cy - d / 2 - 2, d + 4, d + 4));
+        g.setColor(c);
+        g.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
+        String glyph = switch (h.status()) {
+            case NEW -> "?";
+            case RESOLVED -> "\u2713";
+            case DISMISSED -> "\u2013";
+            case VERIFIED -> h.category() == ca.ucalgary.seng696.snowplow.domain.HazardCategory.ICE ? "\u2744" : "\u2715";
+        };
+        g.setColor(SURFACE);
+        g.setFont(Theme.font(Font.BOLD, 11f));
+        FontMetrics fm = g.getFontMetrics();
+        g.drawString(glyph, (float) (cx - fm.stringWidth(glyph) / 2.0), (float) (cy + fm.getAscent() / 2.0 - 1.5));
     }
 
     private void drawTitle(Graphics2D g, Map<Long, int[]> demand) {
@@ -295,6 +410,9 @@ final class DistrictMapView extends JComponent {
                 + network.requiredEdgeCount() + " required"
                 + (total > 0 ? "  ·  " + done + " / " + total + " passes done" : "");
         label(g, left, MARGIN, 18, INK_2, false);
+        g.setFont(Theme.font(Font.PLAIN, 12f));
+        String hint = "wheel: zoom · drag: pan · double-click: reset";
+        label(g, hint, getWidth() - MARGIN - g.getFontMetrics().stringWidth(hint), 36, INK_2, false);
         if (selected != null) {
             long passes = selected.steps().stream().filter(s -> s.mode() == StepMode.SERVICE).count();
             String right = String.format("%s  ·  class %d  ·  %d passes  ·  %.1f km  ·  %.0f kg salt",
@@ -312,7 +430,7 @@ final class DistrictMapView extends JComponent {
         int x = MARGIN;
         x = legendLine(g, x, y, round(4.5f), INK, "Class 1 street");
         x = legendLine(g, x, y, round(3f), INK_2, "Class 2 street");
-        x = legendLine(g, x, y, round(1.5f), AXIS, "Connector (class 3, travel only)");
+        x = legendLine(g, x, y, round(1.5f), AXIS, "Class 3 street");
         x = legendLine(g, x, y, round(5), ROUTE, "Selected package: service");
         legendLine(g, x, y, new BasicStroke(2, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1,
                 new float[]{6, 5}, 0), ROUTE, "deadhead");
@@ -328,6 +446,19 @@ final class DistrictMapView extends JComponent {
         x = legendText(g, x + 24, y2, "Plow");
         AgentAvatar.paint(g, "plow-0", x + 9, y2, 18, AgentAvatar.Activity.FAILED, 0);
         x = legendText(g, x + 24, y2, "\u2715 Failed plow");
+        HazardBoard.Entry sample = new HazardBoard.Entry("h", 0, ca.ucalgary.seng696.snowplow.domain.HazardCategory.ICE,
+                null, 0, 0, HazardStatus.NEW, null, 0, 0, null);
+        int y3 = y2 + 20;
+        x = MARGIN;
+        hazardIcon(g, sample, x + 8, y3, 14);
+        x = legendText(g, x + 20, y3, "Hazard under review");
+        hazardIcon(g, new HazardBoard.Entry("h", 0, ca.ucalgary.seng696.snowplow.domain.HazardCategory.ICE, null, 0, 0,
+                HazardStatus.VERIFIED, null, 0, 0, null), x + 8, y3, 14);
+        x = legendText(g, x + 20, y3, "Verified hazard (\u2744 ice: extra class-1 pass, \u2715 street blocked)");
+        hazardIcon(g, new HazardBoard.Entry("h", 0, ca.ucalgary.seng696.snowplow.domain.HazardCategory.ICE, null, 0, 0,
+                HazardStatus.RESOLVED, null, 0, 0, null), x + 8, y3, 14);
+        x = legendText(g, x + 20, y3, "Resolved");
+
         legendText(g, x + 8, y2, "·  hover for details");
     }
 
@@ -435,6 +566,21 @@ final class DistrictMapView extends JComponent {
                         : "at node " + p.currentNodeId();
                 return String.format("<html><b>plow-%d</b><br>%s %s<br>salt %.0f kg</html>", p.plowId(),
                         p.status(), where, p.saltKg());
+            }
+        }
+        Map<Long, Integer> perEdge = new HashMap<>();
+        for (HazardBoard.Entry h : world.hazards().all()) {
+            DirectedEdge he = network.edge(h.edgeId());
+            if (he == null) {
+                continue;
+            }
+            int i = perEdge.merge(h.edgeId(), 1, Integer::sum) - 1;
+            Point2D m = mid(lane(he));
+            if (Math.hypot(ev.getX() - (m.getX() + 12 + i * 20), ev.getY() - hazardY(m)) <= 9) {
+                return String.format("<html><b>%s</b> · %s on edge %d<br>%s · confidence %.2f · evidence rev %d "
+                                + "(%d observation(s))<br>%s%s</html>", h.hazardId(), h.category(), h.edgeId(),
+                        h.severity(), h.confidence(), h.revision(), h.observations(), statusWord(h.status()),
+                        h.lastDecision() == null ? "" : "<br>" + h.lastDecision());
             }
         }
         Hit best = null;

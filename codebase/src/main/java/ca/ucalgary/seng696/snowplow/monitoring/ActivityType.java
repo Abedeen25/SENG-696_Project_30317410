@@ -16,5 +16,10 @@ public enum ActivityType {
     /** The simulation clock advanced. */
     TICK,
     /** Something went wrong; the run continues unless stated otherwise. */
-    ERROR
+    ERROR,
+    /**
+     * Structured business record (award, receipt, revocation, plan, demand, hazard decision,
+     * override, outcome) with a key=value payload, read back by the log replay (T9).
+     */
+    RECORD
 }

@@ -13,10 +13,12 @@ import java.util.function.Consumer;
 public class TickDispatcher extends CyclicBehaviour {
 
     private final Consumer<TickNotice> handler;
+    private final Runnable ack;
 
-    public TickDispatcher(Agent agent, Consumer<TickNotice> handler) {
+    public TickDispatcher(Agent agent, Consumer<TickNotice> handler, Runnable ack) {
         super(agent);
         this.handler = handler;
+        this.ack = ack;
     }
 
     @Override
@@ -32,7 +34,12 @@ public class TickDispatcher extends CyclicBehaviour {
                     handler.accept(t);
                 } catch (RuntimeException e) {
                     // An exception would otherwise kill the agent thread.
-                    ActivityReporting.error(myAgent, "tick " + t.tick() + " handling failed: " + e);
+                    ActivityReporting.error(myAgent, "tick " + t.tick() + " " + t.phase() + " handling failed: " + e);
+                    e.printStackTrace();
+                } finally {
+                    if (ack != null) {
+                        ack.run(); // phase-completion acknowledgement (A2 §3.4)
+                    }
                 }
             }
             o = myAgent.getO2AObject();

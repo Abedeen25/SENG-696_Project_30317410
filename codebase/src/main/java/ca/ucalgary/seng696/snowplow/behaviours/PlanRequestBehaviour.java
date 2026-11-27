@@ -1,6 +1,7 @@
 package ca.ucalgary.seng696.snowplow.behaviours;
 
 import ca.ucalgary.seng696.snowplow.agents.SnowAgent;
+import ca.ucalgary.seng696.snowplow.ontology.FailureReported;
 import ca.ucalgary.seng696.snowplow.ontology.PlanReady;
 import ca.ucalgary.seng696.snowplow.ontology.PlanSummary;
 import jade.content.ContentElement;
@@ -53,7 +54,20 @@ public class PlanRequestBehaviour extends AchieveREInitiator {
 
     @Override
     protected void handleFailure(ACLMessage failure) {
-        resolve(failure.getContent());
+        String reason = failure.getContent();
+        try {
+            ContentElement ce = owner.extract(failure);
+            if (ce instanceof jade.content.ContentElementList l) {
+                for (int i = 0; i < l.size(); i++) {
+                    if (l.get(i) instanceof FailureReported fr && fr.getDetail() != null) {
+                        reason = fr.getDetail().getCode() + ": " + fr.getDetail().getReason();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // plain-text reason
+        }
+        resolve(reason);
     }
 
     @Override

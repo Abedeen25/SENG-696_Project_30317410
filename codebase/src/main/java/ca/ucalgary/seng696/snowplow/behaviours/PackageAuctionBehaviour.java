@@ -7,8 +7,11 @@ import ca.ucalgary.seng696.snowplow.domain.RoutePackage;
 import ca.ucalgary.seng696.snowplow.ontology.Bid;
 import ca.ucalgary.seng696.snowplow.ontology.BidOffered;
 import ca.ucalgary.seng696.snowplow.ontology.ExecutePackage;
+import ca.ucalgary.seng696.snowplow.ontology.FailureDetail;
+import ca.ucalgary.seng696.snowplow.ontology.FailureReported;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import jade.content.ContentElement;
+import jade.content.ContentElementList;
 import jade.content.onto.basic.Action;
 import jade.content.onto.basic.Done;
 import jade.core.AID;
@@ -38,8 +41,8 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
         /** The CFP round is over (award made or not); the next auction may start. */
         void auctionClosed(RoutePackage pkg, Assignment award);
 
-        /** Final Contract Net result from the holder. */
-        void packageResult(Assignment award, boolean success, String reason);
+        /** Final Contract Net result from the holder; {@code detail} is null for a success or plain-text failure. */
+        void packageResult(Assignment award, boolean success, String reason, FailureDetail detail);
     }
 
     private final SnowAgent owner;
@@ -50,6 +53,8 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
     private Assignment award;
     private AID holder;
     private boolean resulted;
+    private boolean decided;
+    private boolean closed;
 
     public PackageAuctionBehaviour(SnowAgent owner, ACLMessage cfp, RoutePackage pkg, int planRevision,
                                    ExecutePackage action, Listener listener) {
@@ -67,8 +72,14 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
         List<AwardPolicy.Offer> offers = new ArrayList<>();
         List<String> refusals = new ArrayList<>();
         List<ACLMessage> proposals = new ArrayList<>();
+        // Stable order of sender identifier, never JADE arrival order (A2 §3.4).
+        List<ACLMessage> ordered = new ArrayList<>();
         for (Object o : responses) {
-            ACLMessage m = (ACLMessage) o;
+            ordered.add((ACLMessage) o);
+        }
+        ordered.sort(java.util.Comparator.comparingLong(PackageAuctionBehaviour::senderOrder)
+                .thenComparing(m -> m.getSender().getLocalName()));
+        for (ACLMessage m : ordered) {
             String who = m.getSender().getLocalName();
             if (m.getPerformative() == ACLMessage.PROPOSE) {
                 proposals.add(m);
@@ -107,7 +118,27 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
             }
             acceptances.add(reply);
         }
-        listener.auctionClosed(pkg, award);
+        decided = true;
+        if (acceptances.isEmpty()) {
+            close();
+        }
+    }
+
+    /** The round is closed only once accept/reject have actually been sent. */
+    @Override
+    @SuppressWarnings("rawtypes")
+    protected void sendInitiations(Vector initiations) {
+        super.sendInitiations(initiations);
+        if (decided) {
+            close();
+        }
+    }
+
+    private void close() {
+        if (!closed) {
+            closed = true;
+            listener.auctionClosed(pkg, award);
+        }
     }
 
     @Override
@@ -129,8 +160,27 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
 
     @Override
     protected void handleFailure(ACLMessage failure) {
-        if (fromHolder(failure)) {
-            result(false, failure.getContent());
+        if (!fromHolder(failure)) {
+            return;
+        }
+        FailureDetail detail = null;
+        String reason = failure.getContent();
+        try {
+            ContentElement ce = owner.extract(failure);
+            if (ce instanceof ContentElementList l) {
+                for (int i = 0; i < l.size(); i++) {
+                    if (l.get(i) instanceof FailureReported fr && fr.getDetail() != null) {
+                        detail = fr.getDetail();
+                        reason = detail.getCode() + ": " + detail.getReason();
+                    }
+                }
+            }
+        } catch (Exception ignored) {
+            // plain-text failure (e.g. refused to start): keep the text as the reason
+        }
+        if (!resulted) {
+            resulted = true;
+            listener.packageResult(award, false, reason, detail);
         }
     }
 
@@ -142,6 +192,16 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
         }
     }
 
+    private static long senderOrder(ACLMessage m) {
+        String n = m.getSender().getLocalName();
+        try {
+            return n.startsWith(SnowVocabulary.PLOW_PREFIX) ? Long.parseLong(n.substring(SnowVocabulary.PLOW_PREFIX.length()))
+                    : Long.MAX_VALUE;
+        } catch (NumberFormatException e) {
+            return Long.MAX_VALUE;
+        }
+    }
+
     private boolean fromHolder(ACLMessage m) {
         return award != null && holder != null && holder.equals(m.getSender());
     }
@@ -149,7 +209,7 @@ public class PackageAuctionBehaviour extends ContractNetInitiator {
     private void result(boolean success, String reason) {
         if (!resulted) {
             resulted = true;
-            listener.packageResult(award, success, reason);
+            listener.packageResult(award, success, reason, null);
         }
     }
 }

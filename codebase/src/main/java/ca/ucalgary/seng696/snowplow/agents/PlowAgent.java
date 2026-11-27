@@ -4,55 +4,78 @@ import ca.ucalgary.seng696.snowplow.behaviours.PackageBidResponder;
 import ca.ucalgary.seng696.snowplow.behaviours.PlowExecutionFSM;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
 import ca.ucalgary.seng696.snowplow.domain.Assignment;
-import ca.ucalgary.seng696.snowplow.domain.DirectedEdge;
 import ca.ucalgary.seng696.snowplow.domain.FleetConfig;
 import ca.ucalgary.seng696.snowplow.domain.PlowState;
 import ca.ucalgary.seng696.snowplow.domain.PlowStatus;
 import ca.ucalgary.seng696.snowplow.domain.RoutePackage;
 import ca.ucalgary.seng696.snowplow.domain.RouteStep;
+import ca.ucalgary.seng696.snowplow.domain.ScriptedIncident;
 import ca.ucalgary.seng696.snowplow.domain.ServiceReceipt;
 import ca.ucalgary.seng696.snowplow.domain.StepMode;
 import ca.ucalgary.seng696.snowplow.environment.RouteBoard;
+import ca.ucalgary.seng696.snowplow.execution.PlowMachine;
 import ca.ucalgary.seng696.snowplow.execution.RouteExecution;
+import ca.ucalgary.seng696.snowplow.ontology.AtNode;
 import ca.ucalgary.seng696.snowplow.ontology.Bid;
 import ca.ucalgary.seng696.snowplow.ontology.BidOffered;
 import ca.ucalgary.seng696.snowplow.ontology.ExecutePackage;
+import ca.ucalgary.seng696.snowplow.ontology.FailureDetail;
+import ca.ucalgary.seng696.snowplow.ontology.FailureReported;
+import ca.ucalgary.seng696.snowplow.ontology.HazardObservation;
+import ca.ucalgary.seng696.snowplow.ontology.ObservationRecorded;
+import ca.ucalgary.seng696.snowplow.ontology.OnEdge;
 import ca.ucalgary.seng696.snowplow.ontology.PlanConversions;
+import ca.ucalgary.seng696.snowplow.ontology.Position;
 import ca.ucalgary.seng696.snowplow.ontology.ProgressRecorded;
 import ca.ucalgary.seng696.snowplow.ontology.ServiceProgress;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import ca.ucalgary.seng696.snowplow.planning.ShortestPaths;
+import ca.ucalgary.seng696.snowplow.simulation.Phase;
 import ca.ucalgary.seng696.snowplow.simulation.TickNotice;
 import jade.content.ContentElement;
+import jade.content.ContentElementList;
 import jade.content.onto.basic.Action;
 import jade.content.onto.basic.Done;
 import jade.core.AID;
+import jade.domain.DFService;
 import jade.domain.FIPAAgentManagement.Property;
 import jade.domain.FIPAAgentManagement.ServiceDescription;
+import jade.domain.FIPAException;
 import jade.lang.acl.ACLMessage;
 
+import java.util.HashSet;
 import java.util.List;
+import java.util.Set;
 
 /**
  * PlowOperator (A2 &sect;6, UC-P1..P3): one truck and its driver. Private knowledge: position,
  * remaining salt, current step, residual travel time, assignment and status.
  *
- * <p>Implemented: DF registration with plowId; honest bids (deadhead distance to the first
- * service edge + refill penalty) and refusals when failed, busy, stale or infeasible; the accepted
- * Contract Net session kept open until the depot return; tick-driven execution
- * ({@link PlowExecutionFSM}) with an entry guard before every edge, atomic receipts in World, salt
- * accounting, depot refills and a progress stream to the Orchestrator; scripted breakdown that
- * freezes the Plow and fails its package with the unfinished demand ids.
- * TODO: hazard sensing (UC-P3), revocation and recovery path to the depot (UC-O3).</p>
+ * <ul>
+ *   <li>UC-P1: honest bids (deadhead distance to the first pass, plus a refill penalty when salt
+ *       is short); refusals when failed, busy, returning, stale or infeasible.</li>
+ *   <li>UC-P2: tick-driven execution ({@link PlowMachine} in a {@link PlowExecutionFSM}) in the
+ *       MOVE phase: entry guard before every edge (assignment still active, edge not blocked),
+ *       atomic receipt per completed pass, salt accounting, refill at the depot, a progress
+ *       message per pass, the Contract Net's final Done after the depot return.</li>
+ *   <li>Repair: a revoked or blocked package stops at the next edge boundary, reports FAILURE
+ *       with the unfinished demand, and the Plow drives a validated path back to the depot.</li>
+ *   <li>UC-P3: senses scripted conditions on each edge it enters and reports each occurrence
+ *       once to the Hazard Monitor; a breakdown freezes it and fails its package.</li>
+ *   <li>FR14: a Plow leaving the fleet deregisters from the DF and fails its package.</li>
+ * </ul>
  */
-public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, PlowExecutionFSM.Listener {
+public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, PlowMachine.Listener {
 
     private final long plowId;
+    private PlowMachine machine;
     private PlowExecutionFSM fsm;
     private PackageBidResponder.Result session;
     private AID orchestrator;
+    private AID monitor;
     private String eventId;
-    private int progressSequence;
+    private final Set<String> reported = new HashSet<>();
+    private int observations;
 
     public PlowAgent(RunContext ctx, long plowId) {
         super(ctx);
@@ -72,8 +95,9 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
     @Override
     protected void onSetup() {
         FleetConfig fleet = ctx.inputs().fleet();
-        fsm = new PlowExecutionFSM(this, ctx.world().network(), fleet.capacityKg(), fleet.refillSeconds(),
+        machine = new PlowMachine(plowId, ctx.world().network(), fleet.capacityKg(), fleet.refillSeconds(),
                 fleet.travelSpeedMps(), fleet.serviceSpeedMps(), this);
+        fsm = new PlowExecutionFSM(this, machine, this::changed, () -> busy("move", false));
         addBehaviour(fsm);
         addBehaviour(new PackageBidResponder(this, this));
         changed();
@@ -81,11 +105,35 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
 
     @Override
     protected void onTick(TickNotice t) {
-        if (fsm.status() != PlowStatus.FAILED && t.breakdownPlowIds().contains(plowId)) {
-            fsm.breakdown(t.tick());
+        if (t.is(Phase.WEATHER)) {
+            if (t.leavePlowIds().contains(plowId)) {
+                leaveFleet(t.tick());
+            } else if (t.breakdownPlowIds().contains(plowId) && machine.status() != PlowStatus.FAILED) {
+                machine.breakdown(t.tick());
+                fsm.wake();
+                changed();
+            }
+        } else if (t.is(Phase.MOVE)) {
+            if (machine.tick(t.tick(), t.tickSeconds())) {
+                busy("move", true);
+                fsm.wake();
+            }
         }
-        fsm.tick(t.tick(), ctx.inputs().scenario().tickSeconds());
-        // TODO(A2 UC-P3): sense t.sensedIncidents() on the edge being traversed; report once to the Monitor.
+    }
+
+    private void leaveFleet(int tick) {
+        if (machine.status() == PlowStatus.LEFT) {
+            return;
+        }
+        machine.leave(tick);
+        fsm.wake();
+        try {
+            DFService.deregister(this);
+        } catch (FIPAException e) {
+            error("DF deregistration failed: " + e.getMessage());
+        }
+        decision("left the fleet at tick " + tick + " (deregistered from the DF)");
+        changed();
     }
 
     // ---- UC-P1: bid ------------------------------------------------------------------------
@@ -106,18 +154,20 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         String pkg = shortId(ep.getPackageId());
         RouteBoard board = ctx.world().routeBoard();
         String refuse = null;
-        if (fsm.status() == PlowStatus.FAILED) {
-            refuse = "failed";
-        } else if (fsm.award() != null || board.activeForPlow(plowId).isPresent()) {
-            String held = fsm.award() != null ? fsm.award().pkg().packageId()
+        PlowStatus st = machine.status();
+        if (st == PlowStatus.FAILED || st == PlowStatus.LEFT) {
+            refuse = st == PlowStatus.FAILED ? "failed" : "left the fleet";
+        } else if (machine.award() != null || board.activeForPlow(plowId).isPresent()) {
+            String held = machine.award() != null ? machine.award().pkg().packageId()
                     : board.activeForPlow(plowId).get().packageId();
             refuse = "busy with " + shortId(held);
-        } else if (ep.getPlanRevision() != board.revision()) {
+        } else if (st == PlowStatus.RETURNING || !machine.atDepot()) {
+            refuse = "busy: returning to the depot";
+        } else if (board.status(ep.getPackageId()) != RouteBoard.PackageStatus.OPEN
+                || board.revisionOf(ep.getPackageId()) != ep.getPlanRevision()) {
             refuse = "stale plan revision " + ep.getPlanRevision();
-        } else if (ep.getSaltRequiredKg() > ctx.inputs().fleet().capacityKg() + 1e-9) {
+        } else if (ep.getSaltRequiredKg() > machine.capacityKg() + 1e-9) {
             refuse = "needs more salt than one load";
-        } else if (fsm.nodeId() == null) {
-            refuse = "not at a node";
         }
         Double distance = null;
         if (refuse == null) {
@@ -135,7 +185,7 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
             }
             return reply;
         }
-        boolean refill = fsm.saltKg() + 1e-9 < ep.getSaltRequiredKg();
+        boolean refill = machine.saltKg() + 1e-9 < ep.getSaltRequiredKg();
         double cost = distance + (refill ? ctx.config().getDouble("plow.refillPenaltyM") : 0.0);
         Bid bid = new Bid();
         bid.setPlowId(plowId);
@@ -157,12 +207,11 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         RouteStep first = p.steps().stream().filter(s -> s.mode() == StepMode.SERVICE).findFirst().orElse(null);
         long target = first == null ? ctx.world().network().depot().nodeId()
                 : ctx.world().network().edge(first.edgeId()).fromNodeId();
-        ShortestPaths sp = new ShortestPaths(ctx.world().network(), ctx.world().blockedEdges());
-        long from = fsm.nodeId();
+        long from = machine.nodeId();
         if (from == target) {
             return 0.0;
         }
-        ShortestPaths.Route r = sp.route(from, target);
+        ShortestPaths.Route r = new ShortestPaths(ctx.world().network(), ctx.world().blockedEdges()).route(from, target);
         return r == null || r.edgeIds().isEmpty() ? null : r.lengthM();
     }
 
@@ -180,11 +229,11 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         if (a == null || a.plowId() != plowId || a.status() != Assignment.Status.ACTIVE) {
             return "award " + ep.getAssignmentId() + " is not an active assignment of plow-" + plowId;
         }
-        if (ep.getPlanRevision() != ctx.world().routeBoard().revision()) {
+        if (ep.getPlanRevision() != ctx.world().routeBoard().revisionOf(ep.getPackageId())) {
             return "award names stale revision " + ep.getPlanRevision();
         }
-        RoutePackage pkg = PlanConversions.toDomain(ep.getRoutePackage(), ctx.world().routeBoard().planId());
-        String refused = fsm.start(new PlowExecutionFSM.Award(ep.getAssignmentId(), ep.getPlanRevision(), pkg));
+        RoutePackage pkg = PlanConversions.toDomain(ep.getRoutePackage(), "plan-" + ep.getPlanRevision());
+        String refused = machine.start(new PlowMachine.Award(ep.getAssignmentId(), ep.getPlanRevision(), pkg));
         if (refused != null) {
             decision("cannot start " + shortId(pkg.packageId()) + ": " + refused);
             return refused;
@@ -192,19 +241,20 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         session = result;
         eventId = ep.getEventId();
         orchestrator = accept.getSender();
-        boolean refill = fsm.saltKg() + 1e-9 < pkg.saltRequiredKg();
+        boolean refill = machine.saltKg() + 1e-9 < pkg.saltRequiredKg();
         decision(String.format("won %s (%s): %d steps, %.1f km%s", shortId(pkg.packageId()), ep.getAssignmentId(),
                 pkg.steps().size(), pkg.distanceM() / 1000.0, refill ? " — refilling salt at the depot first" : ""));
+        changed();
         return null;
     }
 
-    // ---- PlowExecutionFSM.Listener -----------------------------------------------------------
+    // ---- PlowMachine.Listener ----------------------------------------------------------------
 
     @Override
-    public String entryGuard(PlowExecutionFSM.Award award, RouteStep step) {
+    public String entryGuard(PlowMachine.Award award, RouteStep step) {
         Assignment a = ctx.world().routeBoard().assignment(award.assignmentId());
         if (a == null || a.status() != Assignment.Status.ACTIVE) {
-            return "assignment " + award.assignmentId() + " is no longer active";
+            return "assignment " + award.assignmentId() + " was " + (a == null ? "withdrawn" : a.status());
         }
         if (ctx.world().blockedEdges().contains(step.edgeId())) {
             return "edge " + step.edgeId() + " is blocked";
@@ -212,14 +262,54 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         return null;
     }
 
+    /** UC-P3: senses scripted conditions on the edge just entered and reports each occurrence once. */
     @Override
-    public void serviced(PlowExecutionFSM.Award award, RouteStep step, int tick) {
-        ServiceReceipt r = ctx.world().commitService(award.assignmentId(), award.pkg().packageId(), step.sequence(),
-                step.demandId(), tick);
+    public void entered(long edgeId, int tick) {
+        for (ScriptedIncident c : ctx.world().conditionsOn(edgeId)) {
+            if (!reported.add(c.occurrenceId())) {
+                continue; // a repeated sensor tick creates no second observation
+            }
+            AID m = monitor();
+            if (m == null) {
+                error("no hazard monitor registered; observation of " + c.occurrenceId() + " lost");
+                continue;
+            }
+            HazardObservation o = stamp(new HazardObservation(), eventId, 0);
+            o.setObservationId("obs-" + getLocalName() + "-" + (++observations));
+            o.setReporterId(getLocalName());
+            o.setEdgeId(edgeId);
+            o.setObservedTick(tick);
+            o.setCategory(c.category().name());
+            o.setSeverityHint(c.severity().name());
+            o.setNote(c.note() == null ? "" : c.note());
+            ACLMessage msg = newMessage(ACLMessage.INFORM, SnowVocabulary.PROTOCOL_OBSERVATION,
+                    conversationId(eventId, SnowVocabulary.CONV_REPORT_HAZARD + "/" + o.getObservationId()), m);
+            fill(msg, new ObservationRecorded(o));
+            send(msg);
+            decision(String.format("sensed %s (%s) on edge %d → reported %s to the hazard monitor",
+                    c.category(), c.severity(), edgeId, o.getObservationId()));
+        }
+    }
+
+    private AID monitor() {
+        if (monitor == null) {
+            List<AID> found = search(SnowVocabulary.SERVICE_HAZARD_MONITORING);
+            monitor = found.isEmpty() ? null : found.get(0);
+        }
+        return monitor;
+    }
+
+    @Override
+    public void serviced(PlowMachine.Award award, RouteStep step, int tick) {
+        ServiceReceipt r = ctx.world().commitService(plowId, award.assignmentId(), award.pkg().packageId(),
+                step.sequence(), step.demandId(), tick);
         if (r == null) {
-            error("duplicate completion of " + step.demandId() + " ignored (already credited)");
+            decision("pass of " + step.demandId() + " on edge " + step.edgeId()
+                    + " was already credited; no second receipt");
             return;
         }
+        record("RECEIPT", "receiptId=" + r.receiptId() + ";demandId=" + r.demandId() + ";assignmentId="
+                + r.assignmentId() + ";packageId=" + r.packageId() + ";plowId=" + plowId + ";tick=" + tick);
         ServiceProgress sp = stamp(new ServiceProgress(), eventId, award.planRevision());
         sp.setAssignmentId(award.assignmentId());
         sp.setPackageId(award.pkg().packageId());
@@ -228,88 +318,144 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         sp.setReceiptId(r.receiptId());
         sp.setCompletedTick(tick);
         sp.setCompletionOrdinal(r.completionOrdinal());
-        sp.setRemainingSaltKg(Math.round(fsm.saltKg() * 10) / 10.0);
+        sp.setPosition(new AtNode(ctx.world().network().edge(step.edgeId()).toNodeId()));
+        sp.setRemainingSaltKg(Math.round(machine.saltKg() * 10) / 10.0);
         if (orchestrator != null) {
             ACLMessage m = newMessage(ACLMessage.INFORM, SnowVocabulary.PROTOCOL_PROGRESS,
-                    conversationId(eventId, SnowVocabulary.CONV_REPORT_PROGRESS + "/" + award.assignmentId()),
-                    orchestrator);
+                    conversationId(eventId, award.assignmentId() + "/progress"), orchestrator);
             fill(m, new ProgressRecorded(sp));
             send(m);
-            progressSequence++;
         }
     }
 
     @Override
-    public void finished(PlowExecutionFSM.Award award, RouteExecution run, int tick) {
+    public void finished(PlowMachine.Award award, RouteExecution run, int tick) {
         decision(String.format("finished %s: %d passes, %.1f km driven, back at the depot with %.0f kg salt",
-                shortId(award.pkg().packageId()), run.servicedCount(), run.distanceDoneM() / 1000.0, fsm.saltKg()));
+                shortId(award.pkg().packageId()), run.servicedCount(), run.distanceDoneM() / 1000.0, machine.saltKg()));
         if (session != null) {
             ACLMessage done = session.accept().createReply();
             done.setPerformative(ACLMessage.INFORM);
             try {
-                Action act = (Action) extract(session.accept());
-                fill(done, new Done(act));
+                fill(done, new Done((Action) extract(session.accept())));
             } catch (Exception e) {
                 done.setContent("done " + award.assignmentId());
             }
-            PackageBidResponder.Result s = session;
-            session = null;
-            s.complete(done);
+            completeSession(done);
         }
     }
 
     @Override
-    public void stopped(PlowExecutionFSM.Award award, RouteExecution run, String reason, int tick) {
+    public void stopped(PlowMachine.Award award, RouteExecution run, String reason, int tick) {
         List<String> unfinished = run.unfinishedDemandIds();
-        decision("stopped " + shortId(award.pkg().packageId()) + " at node " + run.nodeId() + ": " + reason
-                + " → " + unfinished.size() + " pass(es) unfinished");
-        failSession("entry refused: " + reason + "; unfinished " + String.join(" ", unfinished));
+        boolean revoked = reason.startsWith("assignment");
+        decision(String.format("stopped %s at node %d before the next edge: %s → %d pass(es) unfinished; "
+                        + "returning to the depot", shortId(award.pkg().packageId()), run.nodeId(), reason,
+                unfinished.size()));
+        failSession(revoked ? "REVOKED" : "BLOCKED", reason, award, run);
     }
 
     @Override
-    public void failed(PlowExecutionFSM.Award award, RouteExecution run, int tick) {
+    public void failed(PlowMachine.Award award, RouteExecution run, int tick, String code) {
+        boolean leaving = code.equals("LEFT_FLEET");
         if (award == null) {
-            decision("scripted breakdown at tick " + tick + " → Failed (held no package)");
+            if (!leaving) {
+                decision("scripted breakdown at tick " + tick + " → Failed (held no package)");
+            }
             return;
         }
         List<String> unfinished = run == null ? List.of() : run.unfinishedDemandIds();
         int done = run == null ? 0 : run.servicedCount();
-        decision(String.format("scripted breakdown at tick %d on %s → Failed; %d pass(es) done, %d unfinished",
-                tick, shortId(award.pkg().packageId()), done, unfinished.size()));
-        failSession("breakdown at tick " + tick + "; unfinished " + String.join(" ", unfinished));
-    }
-
-    private void failSession(String content) {
-        if (session != null) {
-            ACLMessage f = session.accept().createReply();
-            f.setPerformative(ACLMessage.FAILURE);
-            f.setContent(content);
-            PackageBidResponder.Result s = session;
-            session = null;
-            s.complete(f);
-        }
+        String what = leaving ? "left the fleet" : "scripted breakdown";
+        decision(String.format("%s at tick %d on %s → %s; %d pass(es) done, %d unfinished%s", what, tick,
+                shortId(award.pkg().packageId()), leaving ? "package handed back" : "Failed", done, unfinished.size(),
+                run != null && run.edgeId() != null ? " (partly driven edge " + run.edgeId() + " not credited)" : ""));
+        failSession(code, what + " at tick " + tick, award, run);
     }
 
     @Override
-    public void changed() {
-        double q = ctx.inputs().fleet().capacityKg();
-        Long edge = fsm.edgeId();
-        Long node = fsm.nodeId();
-        // Physical state into World (this Plow is its only writer), then the visible state text.
-        ctx.world().reportPlow(new PlowState(plowId, fsm.status(), node, edge, fsm.offsetM(), fsm.saltKg()));
-        String salt = String.format("salt %.0f/%.0f kg", fsm.saltKg(), q);
-        String text;
-        RouteExecution run = fsm.run();
-        switch (fsm.status()) {
-            case DRIVING -> text = String.format("Driving · %s · %d/%d passes · %s",
-                    shortId(fsm.award().pkg().packageId()), run == null ? 0 : run.servicedCount(),
-                    run == null ? 0 : run.serviceTotal(), salt);
-            case REFILLING -> text = String.format("Refilling · %.0f min left · %s", fsm.refillLeftS() / 60.0, salt);
-            case FAILED -> text = "Failed · stopped" + (edge != null ? " on edge " + edge : node != null ? " at node " + node : "")
-                    + " · " + salt;
-            default -> text = "Idle · " + (node != null && node == ctx.world().network().depot().nodeId()
-                    ? "at depot" : "at node " + node) + " · " + salt;
+    public void returned(int tick) {
+        decision("back at the depot on a validated recovery path; available again");
+        changed();
+    }
+
+    @Override
+    public List<Long> returnPath(long node) {
+        ShortestPaths.Route r = new ShortestPaths(ctx.world().network(), ctx.world().blockedEdges())
+                .route(node, ctx.world().network().depot().nodeId());
+        return r == null ? null : r.edgeIds();
+    }
+
+    @Override
+    public boolean blocked(long edgeId) {
+        return ctx.world().blockedEdges().contains(edgeId);
+    }
+
+    // ---- Contract Net result ------------------------------------------------------------------
+
+    private void failSession(String code, String reason, PlowMachine.Award award, RouteExecution run) {
+        if (session == null) {
+            return;
         }
+        ACLMessage f = session.accept().createReply();
+        f.setPerformative(ACLMessage.FAILURE);
+        FailureDetail d = new FailureDetail();
+        d.setCode(code);
+        d.setReason(reason);
+        d.setAssignmentId(award.assignmentId());
+        d.setLastCompletedStep(run == null ? -1 : run.lastCompletedStep());
+        d.setUnfinishedDemandIds(run == null ? List.of() : run.unfinishedDemandIds());
+        d.setPosition(position());
+        d.setRemainingSaltKg(Math.round(machine.saltKg() * 10) / 10.0);
+        try {
+            ContentElementList pair = new ContentElementList();
+            pair.add((Action) extract(session.accept()));
+            pair.add(new FailureReported(d));
+            fill(f, pair);
+        } catch (Exception e) {
+            f.setContent(code + ": " + reason);
+        }
+        completeSession(f);
+    }
+
+    private void completeSession(ACLMessage reply) {
+        PackageBidResponder.Result s = session;
+        session = null;
+        s.complete(reply);
+    }
+
+    private Position position() {
+        Long e = machine.edgeId();
+        if (e != null) {
+            return new OnEdge(e, Math.round(machine.offsetM() * 10) / 10.0);
+        }
+        Long n = machine.nodeId();
+        return new AtNode(n == null ? ctx.world().network().depot().nodeId() : n);
+    }
+
+    // ---- visible state ------------------------------------------------------------------------
+
+    private void changed() {
+        double q = ctx.inputs().fleet().capacityKg();
+        Long edge = machine.edgeId();
+        Long node = machine.nodeId();
+        RouteExecution run = machine.run();
+        PlowMachine.Award award = machine.award();
+        ctx.world().reportPlow(new PlowState(plowId, machine.status(), node, edge, machine.offsetM(), machine.saltKg(),
+                award == null ? null : award.assignmentId(), run == null ? 0 : run.stepIndex(),
+                run == null ? null : run.currentDemandId(), machine.serviceM(), machine.deadheadM()));
+        String salt = String.format("salt %.0f/%.0f kg", machine.saltKg(), q);
+        String where = edge != null ? "on edge " + edge
+                : node != null && node == ctx.world().network().depot().nodeId() ? "at depot" : "at node " + node;
+        String text = switch (machine.status()) {
+            case DRIVING -> String.format("Driving · %s · %d/%d passes · %s", shortId(award.pkg().packageId()),
+                    run == null ? 0 : run.servicedCount(), run == null ? 0 : run.serviceTotal(), salt);
+            case RETURNING -> "Returning · to the depot · " + where + " · " + salt;
+            case REFILLING -> String.format("Refilling · %.0f min left · %s", machine.refillLeftS() / 60.0, salt);
+            case FAILED -> "Failed · stopped " + where + " · " + salt;
+            case LEFT -> "Left · out of the fleet · " + where;
+            default -> (award != null ? "Idle · starting " + shortId(award.pkg().packageId()) : "Idle · " + where)
+                    + " · " + salt;
+        };
         state(text);
     }
 
@@ -323,19 +469,21 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         throw new IllegalArgumentException("expected (action … (ExecutePackage …)), got " + ce);
     }
 
-    /** "plan-01-pkg-03" → "pkg-03" for compact logs. */
+    /** "plan-01-pkg-03" → "p01-03" style compact id: "pkg-03" within the first plan, else "r2/pkg-03". */
     static String shortId(String packageId) {
-        int i = packageId == null ? -1 : packageId.indexOf("pkg-");
-        return i < 0 ? String.valueOf(packageId) : packageId.substring(i);
+        if (packageId == null) {
+            return "null";
+        }
+        int i = packageId.indexOf("-pkg-");
+        if (i < 0) {
+            return packageId;
+        }
+        String plan = packageId.substring(0, i);
+        String pkg = packageId.substring(i + 1);
+        return plan.equals("plan-01") ? pkg : "r" + Integer.parseInt(plan.substring(5)) + "/" + pkg;
     }
 
     public long plowId() {
         return plowId;
-    }
-
-    /** Edge the Plow is driving on, or null; used later for hazard sensing. */
-    DirectedEdge currentEdge() {
-        Long e = fsm.edgeId();
-        return e == null ? null : ctx.world().network().edge(e);
     }
 }

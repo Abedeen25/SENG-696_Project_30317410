@@ -1,5 +1,6 @@
 package ca.ucalgary.seng696.snowplow.behaviours;
 
+import ca.ucalgary.seng696.snowplow.agents.SnowAgent;
 import jade.core.Agent;
 import jade.core.behaviours.Behaviour;
 import jade.core.behaviours.SimpleBehaviour;
@@ -54,8 +55,11 @@ public class PackageBidResponder extends SSResponderDispatcher {
 
     private final class Session extends SSContractNetResponder {
 
+        private final String pendingKey;
+
         Session(Agent a, ACLMessage cfp) {
             super(a, cfp);
+            pendingKey = "result-" + cfp.getConversationId();
             registerHandleAcceptProposal(new AwaitResult());
         }
 
@@ -67,6 +71,20 @@ public class PackageBidResponder extends SSResponderDispatcher {
         @Override
         protected void handleRejectProposal(ACLMessage cfp, ACLMessage propose, ACLMessage reject) {
             // Tentative bid discarded; nothing was reserved.
+        }
+
+        @Override
+        protected void afterReply(ACLMessage reply) {
+            if (reply != null && (reply.getPerformative() == ACLMessage.INFORM
+                    || reply.getPerformative() == ACLMessage.FAILURE)) {
+                pending(false); // the final result has left: the clock may advance
+            }
+        }
+
+        private void pending(boolean on) {
+            if (myAgent instanceof SnowAgent a) {
+                a.busy(pendingKey, on);
+            }
         }
 
         /** Keeps the accepted session open until the Plow reports the package outcome. */
@@ -84,6 +102,7 @@ public class PackageBidResponder extends SSResponderDispatcher {
                     f.setPerformative(ACLMessage.FAILURE);
                     f.setContent(refused);
                     reply = f;
+                    pending(true);
                 }
             }
 
@@ -105,6 +124,7 @@ public class PackageBidResponder extends SSResponderDispatcher {
             public void complete(ACLMessage finalReply) {
                 if (reply == null) {
                     reply = finalReply;
+                    pending(true);
                     restart();
                 }
             }

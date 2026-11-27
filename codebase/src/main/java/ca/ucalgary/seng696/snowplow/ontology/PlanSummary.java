@@ -22,6 +22,7 @@ public class PlanSummary extends SnowContent implements Concept {
     private double saltRequiredKg;
     private String validationStatus;
     private long computeMillis;
+    private ValidationInfo validationReport;
 
     public String getRequestId() { return requestId; }
     public void setRequestId(String requestId) { this.requestId = requestId; }
@@ -40,6 +41,8 @@ public class PlanSummary extends SnowContent implements Concept {
     public String getValidationStatus() { return validationStatus; }
     public void setValidationStatus(String validationStatus) { this.validationStatus = validationStatus; }
     /** Wall time spent on construction + validation in the planner (NFR3 evidence). */
+    public ValidationInfo getValidationReport() { return validationReport; }
+    public void setValidationReport(ValidationInfo validationReport) { this.validationReport = validationReport; }
     public long getComputeMillis() { return computeMillis; }
     public void setComputeMillis(long computeMillis) { this.computeMillis = computeMillis; }
 }

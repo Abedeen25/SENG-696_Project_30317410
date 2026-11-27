@@ -103,7 +103,14 @@ public final class RunConfiguration {
                   --dark                start the GUI in dark mode (toggle in the window)
                   --verbose             also print ticks, weather updates and DF/AMS messages
                   --config FILE         properties file (default config/run.properties)
-                  --set key=value       override any property
+                  --set key=value       override any property, e.g.
+                                        --set allocation.policy=fixed   (A2 §12.2 baseline)
+                                        --set planning.localSearch=false
+                Examples:
+                  scripts/run.sh --scenario data/sample/calm-6h.json          (no-disruption control)
+                  scripts/run.sh --network data/calgary/beltline-district.json \\
+                                 --scenario data/calgary/storm-6h.json --plows 6 (304-edge district)
+                  scripts/experiments.sh                                       (experiment matrix)
                 """;
     }
 

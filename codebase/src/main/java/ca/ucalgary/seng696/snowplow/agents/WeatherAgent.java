@@ -4,26 +4,30 @@ import ca.ucalgary.seng696.snowplow.behaviours.WeatherPublisher;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
 import ca.ucalgary.seng696.snowplow.domain.DetectionSource;
 import ca.ucalgary.seng696.snowplow.domain.ScenarioTick;
+import ca.ucalgary.seng696.snowplow.domain.ServiceDemand;
 import ca.ucalgary.seng696.snowplow.ontology.ClearanceReport;
 import ca.ucalgary.seng696.snowplow.ontology.IncidentReport;
 import ca.ucalgary.seng696.snowplow.ontology.SnowVocabulary;
 import ca.ucalgary.seng696.snowplow.ontology.WeatherAvailable;
 import ca.ucalgary.seng696.snowplow.ontology.WeatherReport;
+import ca.ucalgary.seng696.snowplow.simulation.Phase;
 import ca.ucalgary.seng696.snowplow.simulation.TickNotice;
+import ca.ucalgary.seng696.snowplow.simulation.WeatherReplay;
+
+import java.util.TreeMap;
+import java.util.stream.Collectors;
 
 /**
- * WeatherProvider (A2 &sect;8, UC-W1). Replays the storm script: adds snowfall to World once per
- * tick and publishes the same WeatherAvailable report to every subscriber. No prediction or
- * discretionary review.
- *
- * <p>Implemented: subscription handling, per-tick replay, duplicate-tick guard, official
- * incidents and clearances in the report.
- * TODO(A2 &sect;10.5): snow-service threshold crossing creating new demand generations.</p>
+ * WeatherProvider (A2 &sect;8, UC-W1). In the WEATHER phase of each tick it replays the storm
+ * script ({@link WeatherReplay}): snowfall is added to World once, a new snow generation is
+ * created where accumulated snow crosses the service threshold, and the same WeatherAvailable
+ * report (forecast, official incidents and clearances, end-of-scenario flag) goes to every
+ * subscriber. No prediction or discretionary review.
  */
 public class WeatherAgent extends SnowAgent {
 
     private WeatherPublisher publisher;
-    private int lastPublishedTick = -1;
+    private WeatherReplay replay;
 
     public WeatherAgent(RunContext ctx) {
         super(ctx);
@@ -37,20 +41,36 @@ public class WeatherAgent extends SnowAgent {
     @Override
     protected void onSetup() {
         publisher = new WeatherPublisher(this);
+        replay = new WeatherReplay(ctx.scenario(), ctx.world(), ctx.config().getDouble("snow.serviceThresholdCm"));
         addBehaviour(publisher);
         state("Waiting for subscribers");
     }
 
     @Override
     protected void onTick(TickNotice t) {
-        if (t.tick() <= lastPublishedTick) {
-            return; // duplicate tick: no repeated accumulation or publication (T2)
+        if (!t.is(Phase.WEATHER)) {
+            return;
         }
-        lastPublishedTick = t.tick();
-        ScenarioTick entry = ctx.scenario().entryAt(t.tick());
-        ctx.world().addSnow(entry.snowfallCm());
+        WeatherReplay.Step step = replay.replay(t.tick());
+        if (step == null) {
+            return; // duplicate tick (T2)
+        }
+        ScenarioTick entry = step.entry();
+        if (!step.newDemand().isEmpty()) {
+            for (ServiceDemand d : step.newDemand()) {
+                record("DEMAND", "demandId=" + d.demandId() + ";edgeId=" + d.edgeId() + ";generation="
+                        + d.generation() + ";priority=" + d.effectivePriority() + ";cause=snow");
+            }
+            TreeMap<Integer, Long> byClass = step.newDemand().stream().collect(Collectors.groupingBy(
+                    ServiceDemand::effectivePriority, TreeMap::new, Collectors.counting()));
+            decision(String.format("snow on %d edge(s) crossed %.1f cm → new generation: %d pass(es) %s",
+                    step.crossedEdges().size(), ctx.config().getDouble("snow.serviceThresholdCm"),
+                    step.newDemand().size(), byClass.entrySet().stream()
+                            .map(e -> "class " + e.getKey() + ": " + e.getValue())
+                            .collect(Collectors.joining(", ", "(", ")"))));
+        }
 
-        WeatherReport report = stamp(new WeatherReport(), null, 0);
+        WeatherReport report = stamp(new WeatherReport(), ctx.world().ledger().eventId(), 0);
         report.setSnowfallCm(entry.snowfallCm());
         report.setForecastAccumulationCm(entry.forecastCm());
         report.setScenarioEnded(t.last());
@@ -75,8 +95,8 @@ public class WeatherAgent extends SnowAgent {
             decision(String.format("tick %d: published %d official incident(s), %d clearance(s) to %d subscriber(s)",
                     t.tick(), report.getIncidentList().size(), report.getClearanceList().size(), n));
         }
-        state(String.format("Publishing · forecast %.1f cm · fallen %.1f cm",
-                entry.forecastCm(), ctx.world().totalSnowfallCm()));
+        state(String.format("Publishing · forecast %.1f cm · fallen %.1f cm", entry.forecastCm(),
+                ctx.world().totalSnowfallCm()));
         if (t.last()) {
             decision("scenario ended at tick " + t.tick() + "; signalled scenarioEnded to subscribers");
             state("Scenario ended");

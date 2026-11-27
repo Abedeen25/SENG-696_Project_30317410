@@ -12,7 +12,7 @@ import java.awt.geom.Rectangle2D;
 /** Small line icons for the figure tiles, drawn on a 24 x 24 box. */
 final class Icons {
 
-    enum Glyph { CLOCK, FLAG, CHECK, ROUTE, SNOW, FLEET }
+    enum Glyph { CLOCK, FLAG, CHECK, ROUTE, SNOW, FLEET, WARNING }
 
     private Icons() {
     }
@@ -62,6 +62,16 @@ final class Icons {
                             12 + 9 * Math.cos(a), 12 + 9 * Math.sin(a)));
                 }
                 g.draw(new Arc2D.Double(9, 9, 6, 6, 0, 360, Arc2D.OPEN));
+            }
+            case WARNING -> {
+                Path2D t = new Path2D.Double();
+                t.moveTo(12, 3);
+                t.lineTo(21.5, 20);
+                t.lineTo(2.5, 20);
+                t.closePath();
+                g.draw(t);
+                g.draw(new Line2D.Double(12, 9, 12, 13.5));
+                g.fill(new Ellipse2D.Double(10.8, 15.6, 2.4, 2.4));
             }
             case FLEET -> {
                 g.draw(new Rectangle2D.Double(7, 8, 13, 8));
