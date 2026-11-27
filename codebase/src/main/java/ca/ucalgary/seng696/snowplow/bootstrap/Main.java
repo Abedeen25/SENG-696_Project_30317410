@@ -1,6 +1,9 @@
 package ca.ucalgary.seng696.snowplow.bootstrap;
 
+import ca.ucalgary.seng696.snowplow.agents.OperatorAgent;
 import ca.ucalgary.seng696.snowplow.environment.World;
+import ca.ucalgary.seng696.snowplow.operator.Directive;
+import ca.ucalgary.seng696.snowplow.operator.OperatorConsole;
 import ca.ucalgary.seng696.snowplow.io.EventLogWriter;
 import ca.ucalgary.seng696.snowplow.io.InputBundle;
 import ca.ucalgary.seng696.snowplow.io.InputLoader;
@@ -102,6 +105,17 @@ public final class Main {
         ClockService clock = new ClockService(scenario, bus, quiet, cfg.getLong("clock.tickWallMillis"), cfg.maxTicks(),
                 cfg.getLong("clock.phaseTimeoutMillis"));
         RunContext ctx = new RunContext(runId, cfg, inputs, world, bus, scenario, clock, quiet);
+        String script = cfg.get("operator.script");
+        if (script != null && !script.isBlank()) {
+            try {
+                int n = ctx.operator().load(Path.of(script));
+                bus.lifecycle("runtime", "operator script " + script + ": " + n + " directive(s) queued");
+            } catch (Exception e) {
+                System.err.println("Cannot read operator script " + script + ": " + e.getMessage());
+                return 1;
+            }
+        }
+        clock.setOperatorGate(t -> ctx.operator().hasDue(t, OperatorAgent::delivered));
 
         String snapshot = cfg.get("ui.snapshot");
         boolean showWindow = cfg.uiEnabled() && !GraphicsEnvironment.isHeadless();
@@ -131,6 +145,9 @@ public final class Main {
                 entry.incidents().stream().filter(i -> i.detection() == DetectionSource.PLOW_SENSOR)
                         .forEach(world::placeCondition);
                 entry.clearances().forEach(c -> world.clearCondition(c.occurrenceId()));
+                for (Directive d : ctx.operator().takeDue(tick, x -> !OperatorAgent.delivered(x))) {
+                    addPlow(ctx, launcher, d, tick); // platform action: fleet membership (FR14)
+                }
                 for (Long id : entry.joinPlowIds()) {
                     try {
                         launcher.startPlow(id);
@@ -151,11 +168,21 @@ public final class Main {
         }
 
         int lastTick = Math.max(clock.currentTick(), 0);
+        ctx.operator().close();
         bus.lifecycle("runtime", "run finished at tick " + lastTick + ": " + outcome);
         try {
             MetricsWriter.write(runDir.resolve("metrics.txt"), runId, outcome, lastTick, inputs, ctx.world(), ctx.stats(),
                     cfg.snapshot(), counter.snapshot(), clock.timeouts());
             RouteBoardHistoryWriter.write(runDir.resolve("route-board.csv"), ctx.world());
+            if (!ctx.operator().entries().isEmpty()) {
+                ctx.operator().save(runDir.resolve("operator-script.json"));
+                java.nio.file.Files.writeString(runDir.resolve("metrics.txt"), String.format(
+                        "# operator input (replay with --operator %s)%noperator.directives=%d%noperator.applied=%d%n"
+                                + "operator.refused=%d%n", runDir.resolve("operator-script.json"),
+                        ctx.operator().entries().size(), ctx.operator().count(OperatorConsole.Status.APPLIED),
+                        ctx.operator().count(OperatorConsole.Status.REFUSED)),
+                        java.nio.file.StandardOpenOption.APPEND);
+            }
             db.finishRun(runId, outcome, lastTick);
         } catch (Exception e) {
             System.err.println("Cannot write run outcome: " + e);
@@ -183,6 +210,24 @@ public final class Main {
             ui.awaitClosed(); // keep the window open for inspection
         }
         return outcome.startsWith("FAILED") ? 1 : 0;
+    }
+
+    /** ADD_PLOW: the platform starts a new Plow agent at the depot; it joins through the DF. */
+    private static void addPlow(RunContext ctx, AgentLauncher launcher, Directive d, int tick) {
+        long id = ctx.nextPlowId();
+        Directive done = d.plow(id);
+        ctx.bus().record("operator", "DIRECTIVE", "directiveId=" + d.directiveId() + ";tick=" + tick + ";kind="
+                + d.kind() + ";target=platform;plowId=" + id);
+        try {
+            ctx.plowAdded(id);
+            launcher.startPlow(id);
+            ctx.bus().lifecycle("runtime", "operator " + d.directiveId() + ": plow-" + id + " started at the depot (tick "
+                    + tick + ")");
+            ctx.operator().complete(done, OperatorConsole.Status.APPLIED, "plow-" + id + " started at the depot", tick);
+        } catch (Exception e) {
+            ctx.bus().error("runtime", "operator " + d.directiveId() + ": plow-" + id + " could not start: " + e.getMessage());
+            ctx.operator().complete(done, OperatorConsole.Status.FAILED, "could not start: " + e.getMessage(), tick);
+        }
     }
 
     private static String outcome(RunContext ctx) {

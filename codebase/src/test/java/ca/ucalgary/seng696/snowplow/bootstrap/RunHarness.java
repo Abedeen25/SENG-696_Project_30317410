@@ -40,8 +40,12 @@ final class RunHarness {
 
     static RunHarness run(String... args) throws IOException {
         Path out = Files.createTempDirectory("snowplow-it");
+        // The tests run on the 5 x 5 test grid (the window's default is the Beltline district);
+        // later arguments override these.
         List<String> all = new ArrayList<>(List.of("--headless", "--tick-ms", "0", "--port",
-                String.valueOf(PORT.getAndIncrement()), "--out", out.toString()));
+                String.valueOf(PORT.getAndIncrement()), "--out", out.toString(),
+                "--network", "data/sample/district-grid.json", "--fleet", "data/sample/fleet-3.json",
+                "--scenario", "data/sample/storm-6h.json"));
         all.addAll(List.of(args));
         int code = Main.run(all.toArray(new String[0]), false);
         assertEquals(0, code, "run exit code");

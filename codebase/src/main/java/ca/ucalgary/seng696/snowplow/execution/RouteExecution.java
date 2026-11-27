@@ -37,8 +37,8 @@ public final class RouteExecution {
 
     private final RoutePackage pkg;
     private final StreetNetwork network;
-    private final double travelMps;
-    private final double serviceMps;
+    private double travelMps;
+    private double serviceMps;
     private int index;
     private boolean onEdge;
     private double elapsedS;
@@ -117,6 +117,27 @@ public final class RouteExecution {
 
     private double duration(RouteStep step, DirectedEdge e) {
         return e.lengthM() / (step.mode() == StepMode.SERVICE ? serviceMps : travelMps);
+    }
+
+    /**
+     * Changes the speeds (operator directive SET_SPEED). On an edge, the fraction already driven
+     * is kept, so the remaining part of the edge is driven at the new speed.
+     */
+    public void setSpeeds(double travel, double service) {
+        if (travel <= 0 || service <= 0) {
+            throw new IllegalArgumentException("speeds must be positive");
+        }
+        if (onEdge && outcome == Outcome.RUNNING) {
+            RouteStep step = pkg.steps().get(index);
+            DirectedEdge e = network.edge(step.edgeId());
+            double fraction = elapsedS / duration(step, e);
+            travelMps = travel;
+            serviceMps = service;
+            elapsedS = fraction * duration(step, e);
+        } else {
+            travelMps = travel;
+            serviceMps = service;
+        }
     }
 
     public RoutePackage pkg() {

@@ -41,9 +41,9 @@ public class PlowExecutionFSM extends FSMBehaviour {
         registerFirstState(new State(IDLE), IDLE);
         registerState(new State(REFILLING), REFILLING);
         registerState(new State(DRIVING), DRIVING);
-        registerLastState(new State(FAILED), FAILED);
+        registerState(new State(FAILED), FAILED); // not final: an operator repair returns it to Idle
         registerLastState(new State(LEFT), LEFT);
-        for (String from : new String[]{IDLE, REFILLING, DRIVING}) {
+        for (String from : new String[]{IDLE, REFILLING, DRIVING, FAILED}) {
             for (int to = 0; to < STATES.length; to++) {
                 if (!STATES[to].equals(from)) {
                     registerTransition(from, STATES[to], to, new String[]{STATES[to]});
@@ -105,9 +105,14 @@ public class PlowExecutionFSM extends FSMBehaviour {
                 exit = code(target);
                 return;
             }
-            if (name.equals(FAILED) || name.equals(LEFT)) {
+            if (name.equals(LEFT)) {
                 settled.run();
                 exit = code(name); // final state: the FSM ends here
+                return;
+            }
+            if (name.equals(FAILED)) {
+                settled.run();
+                block(); // frozen until an operator repair wakes it
                 return;
             }
             if (!machine.pending()) {

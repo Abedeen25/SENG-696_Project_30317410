@@ -1,5 +1,8 @@
 package ca.ucalgary.seng696.snowplow.agents;
 
+import ca.ucalgary.seng696.snowplow.operator.DirectiveOutcome;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveKind;
+import ca.ucalgary.seng696.snowplow.ontology.OperatorDirective;
 import ca.ucalgary.seng696.snowplow.behaviours.PackageBidResponder;
 import ca.ucalgary.seng696.snowplow.behaviours.PlowExecutionFSM;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
@@ -75,6 +78,7 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
     private AID monitor;
     private String eventId;
     private final Set<String> reported = new HashSet<>();
+    private boolean standby;
     private int observations;
 
     public PlowAgent(RunContext ctx, long plowId) {
@@ -136,6 +140,72 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         changed();
     }
 
+    // ---- operator directives -----------------------------------------------------------------
+
+    @Override
+    protected DirectiveOutcome onDirective(OperatorDirective d) {
+        DirectiveKind kind;
+        try {
+            kind = DirectiveKind.valueOf(d.getKind());
+        } catch (IllegalArgumentException e) {
+            return DirectiveOutcome.refused("unknown directive " + d.getKind());
+        }
+        int tick = tick();
+        PlowStatus st = machine.status();
+        DirectiveOutcome out = switch (kind) {
+            case BREAKDOWN -> {
+                if (st == PlowStatus.FAILED || st == PlowStatus.LEFT) {
+                    yield DirectiveOutcome.refused("plow-" + plowId + " has already " + (st == PlowStatus.FAILED
+                            ? "failed" : "left the fleet"));
+                }
+                String held = machine.award() == null ? null : shortId(machine.award().pkg().packageId());
+                machine.breakdown(tick);
+                fsm.wake();
+                yield DirectiveOutcome.applied("broke down" + (held == null ? " (no package held)"
+                        : "; " + held + " fails and its unfinished passes are released"));
+            }
+            case REPAIR -> {
+                if (st != PlowStatus.FAILED) {
+                    yield DirectiveOutcome.refused("plow-" + plowId + " has not failed (" + st.name().toLowerCase() + ")");
+                }
+                machine.repair(tick);
+                fsm.wake();
+                yield DirectiveOutcome.applied("repaired: towed to the depot, salt refilled, available for packages");
+            }
+            case LEAVE_FLEET -> {
+                if (st == PlowStatus.LEFT) {
+                    yield DirectiveOutcome.refused("plow-" + plowId + " has already left the fleet");
+                }
+                leaveFleet(tick);
+                yield DirectiveOutcome.applied("left the fleet (deregistered from the DF)");
+            }
+            case STANDBY -> {
+                boolean on = "on".equalsIgnoreCase(d.getValue()) || "true".equalsIgnoreCase(d.getValue());
+                if (on == standby) {
+                    yield DirectiveOutcome.refused("standby is already " + (on ? "on" : "off"));
+                }
+                standby = on;
+                yield DirectiveOutcome.applied(on ? "on standby: refuses new packages"
+                        + (machine.award() != null ? " after finishing " + shortId(machine.award().pkg().packageId()) : "")
+                        : "back from standby: bids on packages again");
+            }
+            case SET_SPEED -> {
+                if (d.getAmount() < 0.2 || d.getAmount() > 2.0) {
+                    yield DirectiveOutcome.refused("speed factor must be between 0.2 and 2.0");
+                }
+                double before = machine.speedFactor();
+                machine.setSpeedFactor(d.getAmount());
+                FleetConfig f = ctx.inputs().fleet();
+                yield DirectiveOutcome.applied(String.format(java.util.Locale.ROOT,
+                        "speed ×%.2f (was ×%.2f): %.0f km/h driving, %.0f km/h plowing", d.getAmount(), before,
+                        f.travelSpeedMps() * d.getAmount() * 3.6, f.serviceSpeedMps() * d.getAmount() * 3.6));
+            }
+            default -> super.onDirective(d);
+        };
+        changed();
+        return out;
+    }
+
     // ---- UC-P1: bid ------------------------------------------------------------------------
 
     @Override
@@ -157,6 +227,8 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
         PlowStatus st = machine.status();
         if (st == PlowStatus.FAILED || st == PlowStatus.LEFT) {
             refuse = st == PlowStatus.FAILED ? "failed" : "left the fleet";
+        } else if (standby) {
+            refuse = "on standby (operator)";
         } else if (machine.award() != null || board.activeForPlow(plowId).isPresent()) {
             String held = machine.award() != null ? machine.award().pkg().packageId()
                     : board.activeForPlow(plowId).get().packageId();
@@ -453,8 +525,8 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
             case REFILLING -> String.format("Refilling · %.0f min left · %s", machine.refillLeftS() / 60.0, salt);
             case FAILED -> "Failed · stopped " + where + " · " + salt;
             case LEFT -> "Left · out of the fleet · " + where;
-            default -> (award != null ? "Idle · starting " + shortId(award.pkg().packageId()) : "Idle · " + where)
-                    + " · " + salt;
+            default -> (award != null ? "Idle · starting " + shortId(award.pkg().packageId())
+                    : (standby ? "Idle · standby · " : "Idle · ") + where) + " · " + salt;
         };
         state(text);
     }

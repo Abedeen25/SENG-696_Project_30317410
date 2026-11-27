@@ -1,6 +1,6 @@
 {
  "formatVersion": 1,
- "name": "Six-hour storm, no disruptions (district control)",
+ "name": "Six-hour storm, no disruptions (Beltline control)",
  "seed": 17,
  "tickSeconds": 60,
  "horizonTicks": 360,

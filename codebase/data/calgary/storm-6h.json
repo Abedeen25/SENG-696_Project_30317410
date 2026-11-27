@@ -1,6 +1,6 @@
 {
  "formatVersion": 1,
- "name": "Six-hour storm with three disruptions (district)",
+ "name": "Six-hour storm with three disruptions (Beltline)",
  "seed": 17,
  "tickSeconds": 60,
  "horizonTicks": 360,
@@ -415,11 +415,11 @@
    "incidents": [
     {
      "occurrenceId": "occ-ice-1",
-     "edgeId": 72,
+     "edgeId": 129,
      "category": "ICE",
      "severity": "HIGH",
      "detection": "PLOW_SENSOR",
-     "note": "black ice on the central arterial"
+     "note": "black ice on 17 Avenue SW at 8 Street"
     }
    ]
   },
@@ -626,11 +626,11 @@
    "incidents": [
     {
      "occurrenceId": "occ-stall-1",
-     "edgeId": 182,
+     "edgeId": 197,
      "category": "STALLED_VEHICLE",
      "severity": "HIGH",
      "detection": "OFFICIAL_FEED",
-     "note": "stalled bus blocking lane"
+     "note": "stalled bus on 8 Street SW at 13 Avenue"
     }
    ]
   },
@@ -920,7 +920,7 @@
    "clearances": [
     {
      "occurrenceId": "occ-stall-1",
-     "edgeId": 182
+     "edgeId": 197
     }
    ]
   },

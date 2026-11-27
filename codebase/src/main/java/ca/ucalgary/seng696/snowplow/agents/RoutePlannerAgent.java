@@ -1,5 +1,8 @@
 package ca.ucalgary.seng696.snowplow.agents;
 
+import ca.ucalgary.seng696.snowplow.operator.DirectiveOutcome;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveKind;
+import ca.ucalgary.seng696.snowplow.ontology.OperatorDirective;
 import ca.ucalgary.seng696.snowplow.behaviours.PlanRequestResponder;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
 import ca.ucalgary.seng696.snowplow.domain.RoutePackage;
@@ -66,8 +69,29 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
         return SnowVocabulary.SERVICE_ROUTE_PLANNING;
     }
 
+    private boolean localSearch;
+
+    @Override
+    protected DirectiveOutcome onDirective(OperatorDirective d) {
+        if (!DirectiveKind.SET_LOCAL_SEARCH.name().equals(d.getKind())) {
+            return super.onDirective(d);
+        }
+        boolean on = switch (d.getValue().toLowerCase(java.util.Locale.ROOT)) {
+            case "on", "true" -> true;
+            case "off", "false" -> false;
+            default -> throw new IllegalArgumentException("value must be on or off");
+        };
+        if (on == localSearch) {
+            return DirectiveOutcome.refused("local search is already " + (on ? "on" : "off"));
+        }
+        localSearch = on;
+        return DirectiveOutcome.applied("local search " + (on ? "on: plans are improved by 2-opt and relocate moves"
+                : "off: plans are the greedy construction") + " from the next request");
+    }
+
     @Override
     protected void onSetup() {
+        localSearch = ctx.config().getBool("planning.localSearch");
         builder = new GreedyPackageBuilder(ctx.world().network());
         improver = new LocalSearchImprover(ctx.world().network());
         validator = new IndependentPlanValidator(ctx.world().network());
@@ -105,7 +129,7 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
     public void start(ComputePlan cp) {
         WorldSnapshot snapshot = ctx.world().snapshot(cp.getSnapshotId());
         PlanningDeadline deadline = new PlanningDeadline(cp.getTimeLimitSeconds());
-        boolean improve = ctx.config().getBool("planning.localSearch");
+        boolean improve = localSearch;
         long start = System.nanoTime();
         Future<Outcome> f = worker.submit(() -> {
             PlanResult r = builder.build(snapshot, deadline);

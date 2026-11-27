@@ -26,6 +26,7 @@ import java.awt.geom.RoundRectangle2D;
  *   <li>Hazard Monitor: a radar sweep</li>
  *   <li>Weather: a cloud with a snowflake</li>
  *   <li>Plow: a truck with a plow blade (and its number)</li>
+ *   <li>Operator: a person with a headset (the human at the GUI)</li>
  * </ul>
  */
 public final class AgentAvatar {
@@ -36,7 +37,8 @@ public final class AgentAvatar {
         PLANNER("Route Planner", 0x7a4fd6, 0xe9e1fb, 0x3b2a6b),
         MONITOR("Hazard Monitor", 0xd9822b, 0xfbe9d6, 0x6b3d12),
         WEATHER("Weather", 0x1f9fb5, 0xd7f1f5, 0x0f4f5a),
-        PLOW("Plow", 0x3d4752, 0xe3e6ea, 0x2a3138);
+        PLOW("Plow", 0x3d4752, 0xe3e6ea, 0x2a3138),
+        OPERATOR("Operator (you)", 0x2c8a5a, 0xdcf1e5, 0x173f2b);
 
         final String label;
         final Color glyph;
@@ -62,6 +64,7 @@ public final class AgentAvatar {
                 case SnowVocabulary.AGENT_ORCHESTRATOR -> ORCHESTRATOR;
                 case SnowVocabulary.AGENT_PLANNER -> PLANNER;
                 case SnowVocabulary.AGENT_HAZARD_MONITOR -> MONITOR;
+                case SnowVocabulary.AGENT_OPERATOR -> OPERATOR;
                 default -> WEATHER;
             };
         }
@@ -150,6 +153,7 @@ public final class AgentAvatar {
             case MONITOR -> radar(g, ink);
             case WEATHER -> snowCloud(g, ink);
             case PLOW -> plowTruck(g, ink);
+            case OPERATOR -> person(g, ink);
         }
         g.setTransform(keep);
 
@@ -277,5 +281,21 @@ public final class AgentAvatar {
         // warning light
         g.setColor(new Color(0xfbb315));
         g.fill(new RoundRectangle2D.Double(66, 16, 10, 8, 4, 4));
+    }
+
+    private static void person(Graphics2D g, Color c) {
+        g.setColor(c);
+        g.fill(new Ellipse2D.Double(34, 14, 32, 32)); // head
+        Path2D body = new Path2D.Double();
+        body.moveTo(16, 90);
+        body.curveTo(16, 62, 30, 52, 50, 52);
+        body.curveTo(70, 52, 84, 62, 84, 90);
+        body.closePath();
+        g.fill(body);
+        g.setStroke(stroke(5));
+        g.draw(new Arc2D.Double(28, 8, 44, 40, 0, 180, Arc2D.OPEN)); // headset band
+        g.fill(new RoundRectangle2D.Double(23, 24, 10, 16, 5, 5));
+        g.fill(new RoundRectangle2D.Double(67, 24, 10, 16, 5, 5));
+        g.draw(new Line2D.Double(72, 40, 62, 46)); // microphone
     }
 }

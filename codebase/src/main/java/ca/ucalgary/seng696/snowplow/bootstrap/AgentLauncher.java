@@ -1,6 +1,7 @@
 package ca.ucalgary.seng696.snowplow.bootstrap;
 
 import ca.ucalgary.seng696.snowplow.agents.HazardMonitorAgent;
+import ca.ucalgary.seng696.snowplow.agents.OperatorAgent;
 import ca.ucalgary.seng696.snowplow.agents.OrchestratorAgent;
 import ca.ucalgary.seng696.snowplow.agents.PlowAgent;
 import ca.ucalgary.seng696.snowplow.agents.RoutePlannerAgent;
@@ -69,6 +70,8 @@ public final class AgentLauncher {
 
         start(SnowVocabulary.AGENT_ORCHESTRATOR, new OrchestratorAgent(ctx));
         awaitRegistered(SnowVocabulary.AGENT_ORCHESTRATOR);
+        start(SnowVocabulary.AGENT_OPERATOR, new OperatorAgent(ctx));
+        awaitRegistered(SnowVocabulary.AGENT_OPERATOR);
 
         if (!ctx.await(() -> ctx.subscriberCount() >= 2, STEP_TIMEOUT_MS)) {
             throw new IllegalStateException("weather subscriptions incomplete (" + ctx.subscriberCount() + "/2)");

@@ -83,6 +83,7 @@ public final class PlowMachine {
     private double deadheadM;
     private int returns;
     private int lastTick;
+    private double speedFactor = 1.0;
 
     public PlowMachine(long plowId, StreetNetwork network, double capacityKg, int refillSeconds, double travelMps,
                        double serviceMps, Listener listener) {
@@ -139,6 +140,47 @@ public final class PlowMachine {
     /** Scripted breakdown: movement freezes immediately; a partly driven edge gets no credit. */
     public void breakdown(int tick) {
         stop(PlowStatus.FAILED, tick, "BREAKDOWN");
+    }
+
+    /**
+     * Operator repair of a failed truck: it is towed to the depot (the tow is not on its odometer),
+     * refilled and becomes IDLE, ready to bid again. Returns false unless the Plow had failed.
+     */
+    public boolean repair(int tick) {
+        if (status != PlowStatus.FAILED) {
+            return false;
+        }
+        if (run != null) {
+            bank(run);
+            run = null;
+        }
+        if (returnRun != null) {
+            bank(returnRun);
+            returnRun = null;
+        }
+        slices.clear();
+        node = depotNode;
+        saltKg = capacityKg;
+        status = PlowStatus.IDLE;
+        lastTick = tick;
+        return true;
+    }
+
+    /** Driving and plowing speed as a fraction of the fleet speeds; applies at once, also mid-edge. */
+    public void setSpeedFactor(double f) {
+        if (f <= 0) {
+            throw new IllegalArgumentException("speed factor must be positive");
+        }
+        speedFactor = f;
+        for (RouteExecution r : new RouteExecution[]{run, returnRun}) {
+            if (r != null) {
+                r.setSpeeds(travelMps * f, serviceMps * f);
+            }
+        }
+    }
+
+    public double speedFactor() {
+        return speedFactor;
     }
 
     /** Leaves the fleet at a tick boundary (FR14); a held package fails with its unfinished work. */
@@ -201,7 +243,7 @@ public final class PlowMachine {
                 refillLeftS = refillSeconds;
             } else {
                 status = PlowStatus.DRIVING;
-                run = new RouteExecution(award.pkg(), network, travelMps, serviceMps);
+                run = new RouteExecution(award.pkg(), network, travelMps * speedFactor, serviceMps * speedFactor);
             }
             return true;
         }
@@ -230,7 +272,7 @@ public final class PlowMachine {
         saltKg = capacityKg;
         if (award != null) {
             status = PlowStatus.DRIVING;
-            run = new RouteExecution(award.pkg(), network, travelMps, serviceMps);
+            run = new RouteExecution(award.pkg(), network, travelMps * speedFactor, serviceMps * speedFactor);
         } else {
             status = PlowStatus.IDLE;
         }
@@ -297,8 +339,8 @@ public final class PlowMachine {
             steps.add(new RouteStep(id, steps.size(), e, null, StepMode.DEADHEAD));
         }
         double len = path.stream().mapToDouble(e -> network.edge(e).lengthM()).sum();
-        returnRun = new RouteExecution(new RoutePackage(id, "recovery", 3, 0, len, steps), network, travelMps,
-                serviceMps);
+        returnRun = new RouteExecution(new RoutePackage(id, "recovery", 3, 0, len, steps), network, travelMps * speedFactor,
+                serviceMps * speedFactor);
         status = PlowStatus.RETURNING;
         return true;
     }

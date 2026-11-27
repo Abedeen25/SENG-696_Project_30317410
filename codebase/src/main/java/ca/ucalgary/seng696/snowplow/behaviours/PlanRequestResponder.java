@@ -42,7 +42,8 @@ public class PlanRequestResponder extends AchieveREResponder {
         super(planner, MessageTemplate.and(
                 MessageTemplate.MatchProtocol(FIPANames.InteractionProtocol.FIPA_REQUEST),
                 MessageTemplate.and(MessageTemplate.MatchPerformative(ACLMessage.REQUEST),
-                        MessageTemplate.MatchOntology(SnowVocabulary.ONTOLOGY_NAME))));
+                        MessageTemplate.and(MessageTemplate.MatchOntology(SnowVocabulary.ONTOLOGY_NAME),
+                                MessageTemplate.not(DirectiveReceiver.TEMPLATE)))));
         this.planner = planner;
         this.logic = logic;
         registerPrepareResultNotification(new Poller());

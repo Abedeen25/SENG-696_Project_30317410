@@ -1,5 +1,7 @@
 package ca.ucalgary.seng696.snowplow.io;
 
+import ca.ucalgary.seng696.snowplow.domain.Basemap;
+import ca.ucalgary.seng696.snowplow.domain.StreetInfo;
 import ca.ucalgary.seng696.snowplow.domain.Depot;
 import ca.ucalgary.seng696.snowplow.domain.DetectionSource;
 import ca.ucalgary.seng696.snowplow.domain.DirectedEdge;
@@ -42,11 +44,16 @@ public final class InputLoader {
 
     // ---- JSON shapes ---------------------------------------------------------------------
 
-    record NetworkJson(int formatVersion, String name, DepotJson depot, List<NodeJson> nodes, List<EdgeJson> edges) { }
+    record NetworkJson(int formatVersion, String name, DepotJson depot, List<NodeJson> nodes, List<EdgeJson> edges,
+                       BasemapJson basemap) { }
+    record BasemapJson(List<AreaJson> areas, List<LineJson> lines, List<LabelJson> labels) { }
+    record AreaJson(String kind, String name, List<double[]> ring) { }
+    record LineJson(String kind, String name, String ref, Double widthM, List<double[]> points) { }
+    record LabelJson(String kind, String text, double lon, double lat) { }
     record DepotJson(long depotId, long nodeId) { }
     record NodeJson(long nodeId, double lon, double lat) { }
     record EdgeJson(long edgeId, long from, long to, Long twin, double lengthM, int priority, int passes,
-                    double saltKgPerPass, List<double[]> geometry) { }
+                    double saltKgPerPass, List<double[]> geometry, String name, String roadClass) { }
 
     record FleetJson(int formatVersion, List<Long> plowIds, double capacityKg, double travelSpeedMps,
                      double serviceSpeedMps, int refillSeconds) { }
@@ -92,7 +99,29 @@ public final class InputLoader {
             throw new InputValidationException(file, List.of("duplicate node ids"));
         }
         Depot depot = n.depot() == null ? null : new Depot(n.depot().depotId(), n.depot().nodeId());
-        return new StreetNetwork(n.name(), depot, nodes, edges);
+        java.util.Map<Long, StreetInfo> streets = new java.util.HashMap<>();
+        for (EdgeJson e : nonNull(n.edges())) {
+            if (e.name() != null || e.roadClass() != null) {
+                String cls = e.roadClass() == null ? StreetInfo.classOf(e.priority()) : e.roadClass();
+                if (!StreetInfo.ROAD_CLASSES.contains(cls)) {
+                    throw new InputValidationException(file, List.of("edge " + e.edgeId() + ": unknown roadClass '" + cls
+                            + "' (expected one of " + StreetInfo.ROAD_CLASSES + ")"));
+                }
+                streets.put(e.edgeId(), new StreetInfo(e.name(), cls));
+            }
+        }
+        return new StreetNetwork(n.name(), depot, nodes, edges, streets, basemap(n.basemap()));
+    }
+
+    private static Basemap basemap(BasemapJson b) {
+        if (b == null) {
+            return Basemap.EMPTY;
+        }
+        return new Basemap(
+                nonNull(b.areas()).stream().map(a -> new Basemap.Area(a.kind(), a.name(), nonNull(a.ring()))).toList(),
+                nonNull(b.lines()).stream().map(l -> new Basemap.Line(l.kind(), l.name(), l.ref(),
+                        l.widthM() == null ? 0 : l.widthM(), nonNull(l.points()))).toList(),
+                nonNull(b.labels()).stream().map(l -> new Basemap.Label(l.kind(), l.text(), l.lon(), l.lat())).toList());
     }
 
     static FleetConfig parseFleet(String file, String json) throws InputValidationException {

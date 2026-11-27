@@ -1,0 +1,128 @@
+{
+ "formatVersion": 1,
+ "description": "Operator acceptance script for the 5 x 5 test grid and data/sample/storm-6h.json: one directive of every kind, two that must be refused or fail (repair of a healthy plow, a plow that does not exist).",
+ "directives": [
+  {
+   "tick": 30,
+   "kind": "SET_TRUST",
+   "value": "plow",
+   "amount": 0.7
+  },
+  {
+   "tick": 30,
+   "kind": "SET_LOCAL_SEARCH",
+   "value": "off"
+  },
+  {
+   "tick": 30,
+   "kind": "SET_REPLAN_INTERVAL",
+   "ticks": 3
+  },
+  {
+   "tick": 30,
+   "kind": "SET_VERIFY_THRESHOLD",
+   "amount": 0.6
+  },
+  {
+   "tick": 40,
+   "kind": "SNOW_BURST",
+   "amount": 2.0,
+   "ticks": 10
+  },
+  {
+   "tick": 50,
+   "kind": "CLOSE_STREET",
+   "edgeId": 7
+  },
+  {
+   "tick": 60,
+   "kind": "PRIORITIZE_STREET",
+   "edgeId": 30
+  },
+  {
+   "tick": 70,
+   "kind": "BREAKDOWN",
+   "plowId": 1
+  },
+  {
+   "tick": 80,
+   "kind": "REPAIR",
+   "plowId": 1
+  },
+  {
+   "tick": 85,
+   "kind": "STANDBY",
+   "plowId": 3,
+   "value": "on"
+  },
+  {
+   "tick": 85,
+   "kind": "SET_SPEED",
+   "plowId": 2,
+   "amount": 1.5
+  },
+  {
+   "tick": 90,
+   "kind": "ADD_PLOW"
+  },
+  {
+   "tick": 95,
+   "kind": "REPORT_INCIDENT",
+   "edgeId": 40,
+   "category": "COLLISION",
+   "severity": "HIGH"
+  },
+  {
+   "tick": 96,
+   "kind": "HIDDEN_HAZARD",
+   "edgeId": 50,
+   "category": "ICE",
+   "severity": "HIGH"
+  },
+  {
+   "tick": 110,
+   "kind": "REOPEN_STREET",
+   "edgeId": 7
+  },
+  {
+   "tick": 110,
+   "kind": "CLEAR_STREET",
+   "edgeId": 40
+  },
+  {
+   "tick": 120,
+   "kind": "STANDBY",
+   "plowId": 3,
+   "value": "off"
+  },
+  {
+   "tick": 120,
+   "kind": "SET_POLICY",
+   "value": "fixed"
+  },
+  {
+   "tick": 130,
+   "kind": "SET_POLICY",
+   "value": "adaptive"
+  },
+  {
+   "tick": 130,
+   "kind": "REPLAN_NOW"
+  },
+  {
+   "tick": 140,
+   "kind": "SNOW_RATE",
+   "amount": 0.5
+  },
+  {
+   "tick": 150,
+   "kind": "REPAIR",
+   "plowId": 2
+  },
+  {
+   "tick": 150,
+   "kind": "BREAKDOWN",
+   "plowId": 9
+  }
+ ]
+}

@@ -49,6 +49,7 @@ public final class ClockService implements Runnable {
     private volatile Phase currentPhase;
     private Map<String, AgentController> agents = Map.of();
     private TickHook hook = (t, e) -> { };
+    private java.util.function.IntPredicate operatorDue = t -> false;
     private final List<IntConsumer> tickListeners = new CopyOnWriteArrayList<>();
     private final CountDownLatch finished = new CountDownLatch(1);
     private final Set<String> unreachable = new HashSet<>();
@@ -79,6 +80,11 @@ public final class ClockService implements Runnable {
         this.hook = hook;
     }
 
+    /** Whether the OPERATOR phase runs at a tick (some operator directive is due). */
+    public void setOperatorGate(java.util.function.IntPredicate due) {
+        this.operatorDue = due;
+    }
+
     @Override
     public void run() {
         try {
@@ -95,6 +101,9 @@ public final class ClockService implements Runnable {
                 for (Phase phase : Phase.values()) {
                     if (stopped) {
                         break;
+                    }
+                    if (phase == Phase.OPERATOR && !operatorDue.test(t)) {
+                        continue; // no directive due: the tick has the six phases of A2 §3.4
                     }
                     currentPhase = phase;
                     TickNotice notice = new TickNotice(t, phase, t * tickSeconds, tickSeconds,

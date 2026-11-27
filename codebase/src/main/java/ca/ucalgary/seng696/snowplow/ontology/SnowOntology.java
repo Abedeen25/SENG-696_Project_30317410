@@ -39,6 +39,7 @@ public final class SnowOntology extends BeanOntology {
             add(ComputePlan.class, false);
             add(ExecutePackage.class, false);
             add(PublishAssessment.class, false);
+            add(OperatorDirective.class, false);
             // Predicates
             add(WeatherAvailable.class, false);
             add(PlanReady.class, false);
@@ -47,6 +48,7 @@ public final class SnowOntology extends BeanOntology {
             add(ObservationRecorded.class, false);
             add(HazardDecisionRecorded.class, false);
             add(FailureReported.class, false);
+            add(DirectiveResult.class, false);
         } catch (BeanOntologyException e) {
             throw new IllegalStateException("Cannot build " + SnowVocabulary.ONTOLOGY_NAME, e);
         }

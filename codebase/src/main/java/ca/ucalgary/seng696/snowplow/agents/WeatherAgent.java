@@ -1,5 +1,13 @@
 package ca.ucalgary.seng696.snowplow.agents;
 
+import java.util.Locale;
+import ca.ucalgary.seng696.snowplow.domain.Severity;
+import ca.ucalgary.seng696.snowplow.domain.HazardCategory;
+import ca.ucalgary.seng696.snowplow.domain.ScriptedClearance;
+import ca.ucalgary.seng696.snowplow.domain.ScriptedIncident;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveOutcome;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveKind;
+import ca.ucalgary.seng696.snowplow.ontology.OperatorDirective;
 import ca.ucalgary.seng696.snowplow.behaviours.WeatherPublisher;
 import ca.ucalgary.seng696.snowplow.bootstrap.RunContext;
 import ca.ucalgary.seng696.snowplow.domain.DetectionSource;
@@ -28,6 +36,8 @@ public class WeatherAgent extends SnowAgent {
 
     private WeatherPublisher publisher;
     private WeatherReplay replay;
+    /** Official incidents published and not yet cleared: occurrenceId → edge. */
+    private final java.util.Map<String, Long> openIncidents = new java.util.TreeMap<>();
 
     public WeatherAgent(RunContext ctx) {
         super(ctx);
@@ -82,8 +92,10 @@ public class WeatherAgent extends SnowAgent {
             r.setSeverity(i.severity().name());
             r.setNote(i.note());
             report.getIncidentList().add(r);
+            openIncidents.put(i.occurrenceId(), i.edgeId());
         });
         entry.clearances().forEach(c -> {
+            openIncidents.remove(c.occurrenceId());
             ClearanceReport r = new ClearanceReport();
             r.setOccurrenceId(c.occurrenceId());
             r.setEdgeId(c.edgeId());
@@ -101,5 +113,93 @@ public class WeatherAgent extends SnowAgent {
             decision("scenario ended at tick " + t.tick() + "; signalled scenarioEnded to subscribers");
             state("Scenario ended");
         }
+    }
+
+    // ---- operator directives ---------------------------------------------------------------------
+
+    @Override
+    protected DirectiveOutcome onDirective(OperatorDirective d) {
+        DirectiveKind kind;
+        try {
+            kind = DirectiveKind.valueOf(d.getKind());
+        } catch (IllegalArgumentException e) {
+            return DirectiveOutcome.refused("unknown directive " + d.getKind());
+        }
+        int tick = tick(); // the OPERATOR phase precedes this tick's WEATHER phase
+        String occ = "op-" + d.getDirectiveId();
+        return switch (kind) {
+            case SNOW_BURST -> {
+                if (d.getAmount() <= 0 || d.getAmount() > 50) {
+                    yield DirectiveOutcome.refused("a burst must be between 0 and 50 cm");
+                }
+                int n = Math.max(1, d.getTicks());
+                replay.addBurst(tick, d.getAmount(), n);
+                yield DirectiveOutcome.applied(String.format(Locale.ROOT,
+                        "%.1f cm of extra snow over ticks %d–%d (%.2f cm per tick)", d.getAmount(), tick, tick + n - 1,
+                        d.getAmount() / n));
+            }
+            case SNOW_RATE -> {
+                if (d.getAmount() < 0 || d.getAmount() > 5) {
+                    yield DirectiveOutcome.refused("the rate must be between 0 and 5");
+                }
+                double before = replay.rate();
+                replay.setRate(d.getAmount());
+                yield DirectiveOutcome.applied(String.format(Locale.ROOT, "scripted snowfall ×%.2f from tick %d (was ×%.2f)%s",
+                        d.getAmount(), tick, before, d.getAmount() == 0 ? ": the snow stops" : ""));
+            }
+            case REPORT_INCIDENT, HIDDEN_HAZARD -> {
+                ScriptedIncident inc;
+                try {
+                    inc = incident(d, occ, kind == DirectiveKind.REPORT_INCIDENT);
+                } catch (IllegalArgumentException e) {
+                    yield DirectiveOutcome.refused(e.getMessage());
+                }
+                if (kind == DirectiveKind.REPORT_INCIDENT) {
+                    replay.addIncident(tick, inc);
+                    yield DirectiveOutcome.applied(String.format("%s (%s) on edge %d is published as %s in this tick's "
+                            + "weather report", inc.category(), inc.severity(), inc.edgeId(), occ));
+                }
+                ctx.world().placeCondition(inc);
+                yield DirectiveOutcome.applied(String.format("%s (%s) placed on edge %d as %s: only a Plow driving "
+                        + "it can detect it", inc.category(), inc.severity(), inc.edgeId(), occ));
+            }
+            case CLEAR_STREET -> {
+                long edge = d.getEdgeId();
+                java.util.Set<String> ids = new java.util.TreeSet<>();
+                openIncidents.forEach((o, e) -> {
+                    if (e == edge) {
+                        ids.add(o);
+                    }
+                });
+                ctx.world().conditionsOn(edge).forEach(c -> ids.add(c.occurrenceId()));
+                if (ids.isEmpty()) {
+                    yield DirectiveOutcome.refused("no open incident on edge " + edge);
+                }
+                for (String o : ids) {
+                    replay.addClearance(tick, new ScriptedClearance(o, edge));
+                    ctx.world().clearCondition(o);
+                }
+                yield DirectiveOutcome.applied("clearance of " + ids + " on edge " + edge
+                        + " is published in this tick's weather report");
+            }
+            default -> super.onDirective(d);
+        };
+    }
+
+    private ScriptedIncident incident(OperatorDirective d, String occ, boolean official) {
+        if (ctx.world().network().edge(d.getEdgeId()) == null) {
+            throw new IllegalArgumentException("no edge " + d.getEdgeId());
+        }
+        HazardCategory c;
+        Severity sev;
+        try {
+            c = HazardCategory.valueOf(d.getCategory());
+            sev = Severity.valueOf(d.getSeverity());
+        } catch (IllegalArgumentException e) {
+            throw new IllegalArgumentException("unknown category or severity " + d.getCategory() + "/" + d.getSeverity());
+        }
+        return new ScriptedIncident(occ, d.getEdgeId(), c, sev,
+                official ? DetectionSource.OFFICIAL_FEED : DetectionSource.PLOW_SENSOR,
+                official ? "reported by the operator" : "placed by the operator");
     }
 }

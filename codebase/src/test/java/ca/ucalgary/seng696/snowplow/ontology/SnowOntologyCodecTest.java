@@ -277,4 +277,35 @@ class SnowOntologyCodecTest {
         assertEquals(72, back.getValidationReport().getDemandsCovered());
         assertTrue(back.getValidationReport().getViolations() == null || back.getValidationReport().getViolations().isEmpty());
     }
+
+    @Test
+    void operatorDirectiveAndItsAnswersRoundTrip() throws Exception {
+        OperatorDirective d = new OperatorDirective();
+        d.header("run-01", "event-01", 42, 9, 0);
+        d.setDirectiveId("dir-007");
+        d.setKind("REPORT_INCIDENT");
+        d.setEdgeId(19);
+        d.setCategory("COLLISION");
+        d.setSeverity("HIGH");
+        jade.core.AID weather = new jade.core.AID("weather@calgary", jade.core.AID.ISGUID);
+        OperatorDirective back = assertInstanceOf(OperatorDirective.class,
+                assertInstanceOf(Action.class, roundTrip(new Action(weather, d))).getAction());
+        assertEquals("dir-007", back.getDirectiveId());
+        assertEquals("REPORT_INCIDENT", back.getKind());
+        assertEquals(19, back.getEdgeId());
+        assertEquals("", back.getValue()); // empty slots survive positional SL encoding
+        assertEquals("HIGH", back.getSeverity());
+        assertEquals(42, back.getTick());
+
+        DirectiveResult ok = assertInstanceOf(DirectiveResult.class,
+                roundTrip(new DirectiveResult("dir-007", true, "COLLISION (HIGH) on edge 19 is published")));
+        assertTrue(ok.isApplied());
+        assertEquals("COLLISION (HIGH) on edge 19 is published", ok.getSummary());
+
+        jade.content.ContentElementList refuse = new jade.content.ContentElementList();
+        refuse.add(new Action(weather, d));
+        refuse.add(new DirectiveResult("dir-007", false, "no edge 19"));
+        jade.content.ContentElementList r = assertInstanceOf(jade.content.ContentElementList.class, roundTrip(refuse));
+        assertEquals("no edge 19", assertInstanceOf(DirectiveResult.class, r.get(1)).getSummary());
+    }
 }

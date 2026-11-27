@@ -21,21 +21,30 @@ Section references such as "A2 §11.2" point into those documents.
 - metrics, a route-board history and an independent log replay;
 - an experiment runner, a ~300-edge representative district, and a live Swing monitor.
 
-The 94 tests cover A2 Table 10 (T1–T12) and the codec checks.
+Beyond A2, the system is **interactive**:
+
+- An **operator console** lets you give input to the agents while they run.
+- An **Operator agent** turns each input into a FIPA-REQUEST to the agent that owns the
+  decision, which applies it or refuses it.
+- The **map is a city map of Calgary**: the Beltline street grid with real names and one-way
+  pairs, highways, rivers, the railway, parks and landmarks.
+
+The 103 tests cover A2 Table 10 (T1–T12), the codec checks, operator input and its replay, and
+the map rendering.
 
 ## Quick start
 
 ```bash
 cd codebase
 scripts/setup.sh                 # one time: JDK 17, Maven, JADE into .tools/ and lib/, then builds
-scripts/run.sh                   # run with the GUI (see "The GUI" below)
+scripts/run.sh                   # GUI on Calgary's Beltline, 6 plows (see "The GUI" below)
 scripts/run.sh --headless        # console + CSV + SQLite only
 scripts/run.sh --help            # all options
 scripts/experiments.sh           # A2 §12.2 experiment matrix → output/experiments/summary.md
 scripts/replay.sh output/<runId> # independent log replay of one run (T9)
 ```
 
-Run the tests (about one minute; nine of them start the real JADE platform):
+Run the tests (about one minute; ten of them start the real JADE platform):
 
 ```bash
 source scripts/env.sh            # puts the project's JDK and Maven on PATH
@@ -67,14 +76,15 @@ The bootstrap (A2 §12.4):
 
 1. Validates the three inputs; invalid input is rejected before any agent starts (T1).
 2. Starts one JADE main container (platform `calgary`) with Weather, Planner, Hazard Monitor,
-   Plows and Orchestrator.
+   Plows, Orchestrator and the Operator (the human's agent, see *Giving input to the agents*).
 3. Waits for every DF registration, both weather subscriptions, and the Orchestrator's plow
    directory.
 4. Runs the clock.
 
 **Six phases per tick.** One tick is 60 simulated seconds. Each tick runs six ordered phases
 (A2 §3.4), and after each phase the clock waits until every agent has finished (see
-*Phase barrier* below):
+*Phase barrier* below). A tick in which an operator directive is due starts with an extra
+phase 0, OPERATOR, in which the directives are delivered and answered.
 
 | Phase | What happens |
 |---|---|
@@ -85,7 +95,8 @@ The bootstrap (A2 §12.4):
 | 5 MOVE | Plows drive with 60 s of budget. Before entering each edge they check that the assignment is still active and the edge is not blocked. They commit one receipt per completed pass, use salt, refill at the depot when needed, and stream `ProgressRecorded`. They sense scripted conditions on the edges they enter and report each occurrence once. A Plow back at the depot sends the Contract Net's final `(done …)`. |
 | 6 RECONCILE | Treated ice is resolved, class completion (T_k) and recovery (R_j) are recorded, and the event is closed when every pass is done, every package has ended at the depot, nothing is pending and the storm is over. At the horizon the outcome is INCOMPLETE, with the outstanding work and its causes. |
 
-**The sample storm** (3 plows, `data/sample/storm-6h.json`):
+**The sample storm** (the 5 × 5 test grid with 3 plows: `--network data/sample/district-grid.json
+--plows 3 --scenario data/sample/storm-6h.json`):
 
 - The event opens at tick 20 with 72 passes, and five snow generations follow.
 - Black ice is sensed by plow-1 on edge 15 at tick 143 and verified one tick later. Its extra
@@ -105,11 +116,12 @@ never reassigned.
 
 ```bash
 cd codebase
-scripts/run.sh                    # opens the window; the run starts as soon as the agents are up
-scripts/run.sh --plows 6          # same with the 6-plow fleet
-scripts/run.sh --tick-ms 50       # faster clock (default 200 ms per tick; also adjustable in the window)
+scripts/run.sh                    # Calgary Beltline, 6 plows; the run starts as soon as the agents are up
+scripts/run.sh --tick-ms 500      # slower clock, more time to act (default 200 ms per tick; slider in the window)
 scripts/run.sh --dark             # start in dark mode (toggle in the window)
-scripts/run.sh --network data/calgary/beltline-district.json --scenario data/calgary/storm-6h.json --plows 6
+scripts/run.sh --network data/sample/district-grid.json --scenario data/sample/storm-6h.json --plows 3
+                                  # the 5 x 5 test grid used by the tests and the main experiments
+scripts/run.sh --operator output/<runId>/operator-script.json   # replay a run's operator input
 ```
 
 The window stays open after the run finishes; close it to exit. Closing it during a run stops
@@ -150,25 +162,121 @@ and dark themes):
   - Labels name the content: `cfp ExecutePackage`, `propose BidOffered`, `propose PublishAssessment`,
     `accept-proposal HazardDecisionRecorded`, `inform ObservationRecorded`, and so on.
   - A green ring around each working plow fills as it completes its package's passes.
-- **District map tab:**
-  - **Streets:** directed streets by class; streets turn green as their passes are done, and
-    blocked streets are drawn red and dashed with ✕.
+- **City map tab:** a street map of Calgary with the agents' state on top.
+  - **Base map:**
+    - land, parks (Central Memorial, Prince's Island, Fort Calgary, the Zoo) and Stampede Park;
+    - the Bow and Elbow rivers and the CPR line;
+    - roads cased and coloured by class: highway/trail orange (Macleod, Crowchild and Deerfoot
+      Trail, with shields), arterial yellow, collector and local white;
+    - street names along the roads, neighbourhood names (Downtown, Eau Claire, Mission, Sunalta,
+      Victoria Park, …), landmarks (Calgary Tower, Saddledome, City Hall);
+    - a scale bar and north arrow.
+  - **Plowing district:** outlined in blue.
+  - **Lanes:** each direction of a street is a lane on its right-hand side:
+    - snow-covered (pale blue) while a pass is outstanding;
+    - ✓ plowed (green) when every pass is done;
+    - ✕ blocked (red, dashed).
+
+    One-way streets carry chevrons.
   - **Plows:** they move along their lanes, show "↩ returning" on a recovery path, and failed
     plows are marked ✕.
   - **Hazards:** a marker on the street with icon and label: ? under review,
     ❄ / ✕ verified, ✓ resolved.
   - **Route board** (below the map): the newest revision plus every still-running package, with
     status, holder and passes done. Tick "Show superseded and ended packages" for the full
-    history.
-  - **Zoom and pan:** wheel to zoom, drag to pan, double-click to reset. This matters for the
-    300-edge district.
+    history; select a package to draw its route.
+  - **Mouse:**
+    - click a street or plow to select it in the operator console;
+    - right-click for its operator actions;
+    - wheel to zoom (from the whole city centre down to single blocks), drag to pan,
+      double-click to reset.
 - **Message log tab:** the full ACL message table with filters, and the selected message's
   envelope and FIPA-SL content.
-- **Activity (right):** a timeline of decisions, each with the deciding agent's avatar.
+- **Right column:**
+  - the **Operator console** (see the next section);
+  - the **Activity** timeline of decisions, each with the deciding agent's avatar.
+
+  Right-click an agent card for what that agent can be asked to do.
 
 `--snapshot out.png` renders the GUI when the run ends and works without a display. It writes
-`out.png` (live network), `out-map.png` (district map) and `out-messages.png` (message log). The
+`out-map.png` (city map), `out.png` (live network) and `out-messages.png` (message log). The
 JADE RMA and Sniffer are available with `--rma` and `--sniffer`.
+
+## Giving input to the agents (operator console)
+
+You take part in the run as the **Operator**, an agent with a human-interface role.
+
+**How a directive travels:**
+
+1. Every action in the console, on the map or on an agent card becomes a **directive**.
+2. The directive is queued for the start of the next tick.
+3. In that tick's OPERATOR phase, the Operator agent sends it as a **FIPA-REQUEST**
+   (`OperatorDirective`) to the agent that owns the decision.
+4. That agent applies it to its own state and answers INFORM (`DirectiveResult`), or refuses it
+   with REFUSE and a reason.
+5. The answer appears under *Directives and answers*, in the activity timeline and in the
+   message log. You can also watch the request fly in the *Live network* tab.
+
+Because directives are delivered at tick boundaries and answered before the WEATHER phase,
+pausing or changing speed still changes nothing.
+
+| You ask | Agent | Effect (and when it is refused) |
+|---|---|---|
+| Snow burst *x* cm over *n* ticks | weather | extra snowfall on top of the storm; new snow generations follow where streets cross 2 cm |
+| Snowfall rate ×*r* / Stop the snow | weather | scales the scripted snowfall from this tick (0 stops it, so the event can close) |
+| Report incident (ice, collision, stalled vehicle, obstruction) | weather | published in the official feed → Monitor scores it → Orchestrator reviews it → block or extra ice pass, with repair |
+| Hidden hazard | weather | a condition only a Plow driving the street can sense; it is reported, scored and reviewed like the scripted ice |
+| Clear incidents | weather | clearance of every open incident on the street → the block is lifted (refused if there is none) |
+| Close street / Reopen | orchestrator | BLOCK override on both directions → affected routes revoked and re-planned; reopening re-plans the deferred passes (refused if not closed by you) |
+| Make priority 1 | orchestrator | PRIORITY_ONE override: the street's unfinished passes become class 1 → packages holding them are repaired |
+| Allocation policy | orchestrator | switch between adaptive repair and the fixed baseline mid-run; back to adaptive re-plans what the baseline left |
+| Re-plan now | orchestrator | new plan revision over all unawarded work (refused before the event opens or after it ends) |
+| Re-plan interval, verification threshold | orchestrator | routine re-plan spacing; confidence needed to verify a hazard |
+| Local search on/off | planner | 2-opt / relocate improvement for the next plans |
+| Reporter trust | hazard-monitor | weights of the official feed and Plow sensors in noisy-OR (eq. 5) |
+| Break down / Repair | plow-*n* | breakdown with the usual FAILURE and residual re-plan; repair tows a failed truck to the depot, refills it, and it bids again (refused if it has not failed) |
+| Standby / Resume | plow-*n* | refuses new packages ("on standby (operator)") after finishing the current one |
+| Speed | plow-*n* | driving and plowing speed ×0.2–2.0, applied at once (also mid-edge) |
+| End shift | plow-*n* | leaves the fleet (FR14): deregisters, its package fails, the work is re-planned |
+| Add plow | platform | a new Plow agent starts at the depot, registers with the DF and joins the auctions |
+
+**Where to act:**
+
+- **Map, click:** a street or a Plow selects it in the console.
+- **Map, right-click:** opens that street's or Plow's actions.
+- **Agent cards, right-click:** opens what that agent can be asked to do.
+- **Console:** has every control: street, weather, fleet and coordination sections.
+
+**Saving and replaying.** Every run that received directives writes
+`output/<runId>/operator-script.json`: each directive, its tick and its answer. Replaying it
+reproduces the run exactly, with or without the window (`OperatorDirectiveTest` checks this
+at a different pacing):
+
+```bash
+scripts/run.sh --operator output/<runId>/operator-script.json              # with the window
+scripts/run.sh --headless --operator data/test/operator-directives.json \
+  --network data/sample/district-grid.json --scenario data/sample/storm-6h.json --plows 3
+```
+
+A script is a JSON list of directives. Every field except `tick` and `kind` is optional:
+
+```json
+{ "formatVersion": 1, "directives": [
+  { "tick": 50, "kind": "CLOSE_STREET", "edgeId": 7 },
+  { "tick": 40, "kind": "SNOW_BURST", "amount": 2.0, "ticks": 10 },
+  { "tick": 95, "kind": "REPORT_INCIDENT", "edgeId": 40, "category": "COLLISION", "severity": "HIGH" },
+  { "tick": 85, "kind": "SET_SPEED", "plowId": 2, "amount": 1.5 },
+  { "tick": 90, "kind": "ADD_PLOW" } ] }
+```
+
+The kinds are:
+
+- `SNOW_BURST`, `SNOW_RATE`, `REPORT_INCIDENT`, `HIDDEN_HAZARD`, `CLEAR_STREET`;
+- `CLOSE_STREET`, `REOPEN_STREET`, `PRIORITIZE_STREET`, `SET_POLICY` (`value` adaptive|fixed),
+  `REPLAN_NOW`, `SET_REPLAN_INTERVAL` (`ticks`), `SET_VERIFY_THRESHOLD` (`amount`);
+- `SET_LOCAL_SEARCH` (`value` on|off), `SET_TRUST` (`value` official|plow, `amount`);
+- `BREAKDOWN`, `REPAIR`, `LEAVE_FLEET`, `STANDBY` (`value` on|off), `SET_SPEED` (`amount`);
+- `ADD_PLOW`.
 
 ## Experiments and results (A2 §12.2–12.3)
 
@@ -195,7 +303,7 @@ Runs are deterministic (T11), so these numbers reproduce exactly.
 | storm | fixed | 6 | INCOMPLETE | 0.997 | 325/326 | incomplete | 313 | 0.636 | ice censored, unblock 13 |
 | calm | fixed | 6 | CLOSED | 1.000 | 329/329 | 293 | 294 | 0.613 | – |
 
-**Representative 304-edge district:**
+**Representative district: Calgary's Beltline** (288 directed edges, all plowed):
 
 ```bash
 scripts/experiments.sh --network data/calgary/beltline-district.json \
@@ -204,14 +312,17 @@ scripts/experiments.sh --network data/calgary/beltline-district.json \
 
 | Scenario | Policy | Plows | Outcome | Coverage | Passes | Deadhead | R_j (ticks) |
 |---|---|---|---|---|---|---|---|
-| storm | adaptive | 3 | INCOMPLETE¹ | 1.000 | 983/983 | 0.465 | ice 4, breakdown 55, unblock 35 |
-| calm | adaptive | 3 | CLOSED | 1.000 | 1034/1034 | 0.486 | – |
-| storm | adaptive | 6 | CLOSED | 1.000 | 1307/1307 | 0.632 | ice 0, unblock 3 |
-| storm | fixed | 3 | INCOMPLETE | 0.925 | 862/932 | 0.606 | ice and breakdown censored |
-| storm | fixed | 6 | INCOMPLETE | 0.993 | 1292/1301 | 0.636 | ice and breakdown censored |
+| storm | adaptive | 3 | INCOMPLETE¹ | 0.973 | 947/973 | 0.440 | ice 10, breakdown 1, unblock 3 |
+| calm | adaptive | 3 | CLOSED | 1.000 | 977/977 | 0.447 | – |
+| storm | adaptive | 6 | CLOSED | 1.000 | 1374/1374 | 0.617 | ice 0, breakdown 3, unblock 3 |
+| calm | adaptive | 6 | CLOSED | 1.000 | 1390/1390 | 0.622 | – |
+| storm | fixed | 3 | INCOMPLETE | 0.859 | 754/878 | 0.630 | ice and breakdown censored, unblock 115 |
+| calm | fixed | 3 | CLOSED | 1.000 | 896/896 | 0.624 | – |
+| storm | fixed | 6 | INCOMPLETE | 0.994 | 1342/1350 | 0.668 | ice and breakdown censored, unblock 19 |
+| calm | fixed | 6 | CLOSED | 1.000 | 1365/1365 | 0.661 | – |
 
-¹ every pass done, but one package was still driving back to the depot at the horizon, so
-equation (1) does not hold.
+¹ three plows recover every disruption (all released work is re-awarded), but cannot clear the
+whole Beltline before the horizon: 26 passes are left. Six plows close the event.
 
 How to read these:
 
@@ -241,15 +352,18 @@ How to read these:
 | T10 | `ScenarioAcceptanceTest` | plow-4 joins at tick 10 and wins work; plow-3 leaves at tick 15 and its unfinished passes are re-planned and done |
 | T11 | `RepeatabilityTest` | 3 and 6 plows: identical semantic logs with a different wall pacing |
 | T12 | `ScenarioAcceptanceTest` | permanent block → INCOMPLETE with its cause; fresh ice after class 2 has finished; award order checked separately |
-| codec | `SnowOntologyCodecTest`, `ContentChecksTest` | every action and predicate round-trips through SLCodec; invalid enums, missing slots and unknown references are rejected |
+| codec | `SnowOntologyCodecTest`, `ContentChecksTest` | every action and predicate round-trips through SLCodec (including `OperatorDirective` and its INFORM / REFUSE answers); invalid enums, missing slots and unknown references are rejected |
+| operator | `OperatorDirectiveTest`, `OperatorConsoleTest`, `WeatherReplayOperatorTest`, `PlowMachineTest` | 23 directives of every kind on the real platform: each reaches its agent, which applies it or refuses it, and the effect shows in the agent's behaviour. Also: the log still replays; the saved operator script reproduces the run at another pacing; next-tick delivery order; weather overlays applied once; repair and mid-edge speed changes |
+| map | `CityMapRenderTest` | both networks render off-screen with basemap and street names, in both themes and at three zoom levels |
 
 ## Outputs
 
 | File | Content |
 |---|---|
-| `output/<runId>/events.csv` | Append-only run log (A2 §10.4 LogRecord): every message, state change and decision, plus structured `RECORD` rows (DEMAND, AWARD, RECEIPT, REVOKE, PACKAGE_END, PLAN, REPLAN, HAZARD_DECISION, OVERRIDE, DISRUPTION, RECOVERY, MEMBERSHIP, EVENT) with `key=value` payloads |
+| `output/<runId>/events.csv` | Append-only run log (A2 §10.4 LogRecord): every message, state change and decision, plus structured `RECORD` rows (DEMAND, AWARD, RECEIPT, REVOKE, PACKAGE_END, PLAN, REPLAN, HAZARD_DECISION, OVERRIDE, DISRUPTION, RECOVERY, MEMBERSHIP, EVENT, DIRECTIVE, DIRECTIVE_RESULT) with `key=value` payloads |
 | `output/<runId>/metrics.txt` | Identity, input hashes, seed, policy, outcome; coverage (eq. 7); deadhead ratio from odometers (eq. 8); T_k (eq. 9); R_j and time to first replacement award per disruption (eq. 10); award vs completion order; planner computation and response time; ACL messages per protocol; configuration |
 | `output/<runId>/route-board.csv` | Route-board history: every package of every plan revision with its final status and full holder history |
+| `output/<runId>/operator-script.json` | Operator input of the run: every directive with its tick and answer; replay with `--operator` (only when directives were given). `metrics.txt` then also lists `operator.directives`, `operator.applied` and `operator.refused` |
 | `output/snowplow.db` | SQLite: `simulation_run` and `log_record` tables for all runs |
 | `output/experiments*/summary.md` | Experiment tables (see above) |
 
@@ -260,10 +374,12 @@ e.g. `sqlite3 output/snowplow.db "select run_id, outcome from simulation_run"`.
 
 `config/run.properties` holds every launch parameter (A2 §1.2, NFR9). Override any key with
 `--set key=value`, or use the shortcuts in `--help` (`--plows 3|6`, `--ticks N`, `--tick-ms N`,
-`--network FILE`, `--scenario FILE`, …). Main keys:
+`--network FILE`, `--scenario FILE`, `--operator FILE`, …). Main keys:
 
 | Key | Default | Meaning |
 |---|---|---|
+| `input.network` / `input.fleet` / `input.scenario` | Beltline district, 6 plows, its storm | inputs of a run (the tests and `experiments.sh` use the 5 × 5 grid) |
+| `operator.script` | (empty) | operator directives to replay (`--operator FILE`) |
 | `allocation.policy` | `adaptive` | `adaptive` (repair) or `fixed` (A2 §12.2 baseline) |
 | `allocation.retryTicks` | 10 | re-announce an unbid package after this many ticks (also on any availability change) |
 | `planning.timeLimitSeconds` | 5 | planner budget (construction + improvement + validation) |
@@ -298,6 +414,16 @@ All files are UTF-8 JSON with `"formatVersion": 1`.
 `twin` is optional and must be reciprocal. `priority` is 1–3. `passes: 0` marks a street that is
 never serviced.
 
+**Map annotations (optional).** Agents never read these; they only draw the city map:
+
+- Each edge may carry `"name"` (e.g. `"17 Avenue SW"`) and `"roadClass"`
+  (`highway | arterial | collector | local`, derived from `priority` when absent).
+- A top-level `"basemap"` holds:
+  - `areas` (`kind` park | water | grounds, `name`, `ring`);
+  - `lines` (`kind` river | rail | a road class, `name`, `ref` for a highway shield, `widthM`
+    for rivers, `points`);
+  - `labels` (`kind` neighbourhood | landmark | water, `text`, `lon`, `lat`).
+
 **Fleet** (`fleet-3.json`, `fleet-6.json`):
 `{ "formatVersion": 1, "plowIds": [1,2,3], "capacityKg": 400, "travelSpeedMps": 11.1, "serviceSpeedMps": 6.9, "refillSeconds": 600 }`
 
@@ -322,21 +448,31 @@ has zero snowfall and keeps the previous forecast.
 
 | File | Content |
 |---|---|
-| `data/sample/district-grid.json` | synthetic 5×5 directed grid near downtown Calgary: 72 edges, 56 required |
+| `data/sample/district-grid.json` | synthetic 5×5 directed test grid (400 m blocks) placed in Calgary between 13 and 29 Avenue SW: 72 edges, 56 required; named after the nearest streets, with the Calgary basemap |
 | `data/sample/fleet-3.json`, `fleet-6.json` | 3 and 6 identical plows |
 | `data/sample/storm-6h.json`, `calm-6h.json` | six-hour storm (≈ 11.6 cm of continuous snowfall) with the three A2 §12.2 disruptions; the same storm without them (control) |
-| `data/calgary/beltline-district.json` | representative district: 90 nodes, **304 directed edges**, 260 required, three classes, one-way couplet, unserviced lanes, one depot |
-| `data/calgary/storm-6h.json`, `calm-6h.json` | the same storms on the district's own edges |
-| `data/test/*.json` | scenarios for T3/T12 and T10 |
+| `data/calgary/beltline-district.json` | representative district: **Calgary's Beltline**, 10–17 Avenue SW × 14 Street SW–Macleod Trail SE. 91 intersections, **288 directed edges**, all plowed, with real street names. One-way pairs: 11 Ave westbound / 12 Ave eastbound, and Macleod Trail northbound / 1 St SE southbound. Classes: arterials and Macleod Trail are class 1 (17 Ave needs two passes), collectors class 2, local streets class 3. The depot is a works yard at 10 Ave and Macleod Trail. A city basemap covers downtown, Mission, Sunalta, Victoria Park, the rivers, trails, rail and parks |
+| `data/calgary/storm-6h.json`, `calm-6h.json` | the same storms on the district: ice on 17 Ave SW at 8 St, a stalled bus on 8 St SW at 13 Ave, plow-2 breaks down at tick 200 |
+| `data/test/*.json` | scenarios for T3/T12 and T10; `operator-directives.json`, the operator acceptance script |
 
-Scenarios are generated by `scripts/make_scenarios.py` and the district by
-`scripts/make_district.py`. Both are deterministic, and the disruption ticks, edges and plows are
-fixed in the scripts.
+Generators (all deterministic; disruption ticks, edges and plows are fixed in the scripts):
 
-**About the district's data source.** The district is synthetic: real street data could not be
-obtained for this project, so it follows the A2 §12.2 fallback. It is a directed grid laid out at
-the scale and position of Calgary's Beltline (≈ 181 m × 111 m blocks) and contains no
-third-party data. The run records its SHA-256 (`networkHash` in `metrics.txt`).
+- `scripts/make_scenarios.py`: the storm scenarios.
+- `scripts/make_district.py`: the Beltline district and its scenarios.
+- `scripts/calgary_basemap.py`: the shared basemap.
+- `scripts/annotate_sample_grid.py`: adds names and the basemap to the test grid. It leaves
+  every node, edge, length and service rule untouched.
+
+**About the map data.** No third-party street data or map tiles are used, so there is no
+licence to carry. The Beltline district follows Calgary's public numbered street grid:
+
+- avenue and street positions are placed by hand at sketch-map accuracy (tens of metres);
+- names and one-way pairs are the real ones;
+- edge lengths are computed from those positions.
+
+The rivers, trails, railway, parks and landmarks of the basemap are traced by eye. This is a
+representative district in the sense of A2 §12.2, not survey data. The run records the
+network's SHA-256 (`networkHash` in `metrics.txt`).
 
 ## Layout
 
@@ -344,14 +480,17 @@ third-party data. The run records its SHA-256 (`networkHash` in `metrics.txt`).
 codebase/
   config/run.properties        launch parameters
   data/sample/ data/calgary/ data/test/
-  scripts/setup.sh run.sh env.sh experiments.sh replay.sh make_scenarios.py make_district.py
+  scripts/setup.sh run.sh env.sh experiments.sh replay.sh
+          make_scenarios.py make_district.py calgary_basemap.py annotate_sample_grid.py
   src/main/java/ca/ucalgary/seng696/snowplow/
     bootstrap/    Main, RunConfiguration, AgentLauncher, RunContext
-    agents/       SnowAgent (common pipeline) + the five agent types
+    agents/       SnowAgent (common pipeline, directive receiver) + the five agent types + OperatorAgent
+    operator/     Directive, DirectiveKind, DirectiveOutcome, OperatorConsole (queue, scripts)
     behaviours/   protocol sessions (Subscribe, Request, Contract Net, Propose, streams),
                   PlowExecutionFSM, tick dispatch
     ontology/     SnowOntology-v1 (BeanOntology), vocabulary, ContentChecks
-    domain/       network, fleet, scenario, demand, packages, assignments, hazards, overrides
+    domain/       network (+ StreetInfo, Basemap), fleet, scenario, demand, packages, assignments,
+                  hazards, overrides
     environment/  World, WorldSnapshot, CoverageLedger, RouteBoard, HazardBoard, EdgeSnowState
     planning/     GreedyPackageBuilder, LocalSearchImprover, ShortestPaths, PlanningDeadline
     validation/   InputValidator, IndependentPlanValidator, ValidationReport
@@ -363,8 +502,9 @@ codebase/
                   RouteBoardHistoryWriter, LogReplay
     monitoring/   ActivityBus + sinks, ObservedMessageQueue, RunStats
     ui/           MonitorPanel, MonitorFrame, Theme, AgentAvatar, AgentCard, AgentNetworkView,
-                  ActivityFeed, KpiTile, DistrictMapView, RouteBoardTableModel
-  src/test/java/…              unit tests and platform integration tests (94)
+                  ActivityFeed, KpiTile, DistrictMapView (city map), OperatorPanel (console),
+                  RouteBoardTableModel, WrapLayout
+  src/test/java/…              unit tests and platform integration tests (103)
 ```
 
 ## Gaia model to code
@@ -376,6 +516,7 @@ codebase/
 | PlowOperator (×3 or ×6) | `agents/PlowAgent` | `plowing` |
 | HazardAggregator | `agents/HazardMonitorAgent` | `hazard-monitoring` |
 | WeatherProvider | `agents/WeatherAgent` | `weather-feed` |
+| Operator (human interface; added) | `agents/OperatorAgent` | `operator-console` |
 
 | Protocol (A2 Table 8) | FIPA / protocol name | Initiator | Responder |
 |---|---|---|---|
@@ -385,6 +526,7 @@ codebase/
 | ReportProgress | `snow-progress-v1` | `PlowAgent` (P) | `StreamReceiver` (O): idempotent by receipt, checked against World |
 | ReportHazard | `snow-observation-v1` | `PlowAgent` (P) | `StreamReceiver` (H); malformed content gets NOT-UNDERSTOOD |
 | ReviewHazard | `fipa-propose` | `HazardMonitorAgent.Review` (H) | `HazardReviewBehaviour` (O): accept/reject carrying `HazardDecisionRecorded` |
+| Directive (added) | `fipa-request`, conversation `Directive/…` | `OperatorAgent` (Op) | `DirectiveReceiver` in every agent: INFORM `DirectiveResult`, or REFUSE `((action …) (DirectiveResult …))` |
 
 ## Implementation notes
 
@@ -423,6 +565,26 @@ codebase/
   disruption is never re-planned: a failed or stopped package's remaining passes, and the ice
   pass. Routine snow generations are still planned, so the comparison isolates disruption
   recovery. Both policies keep the blocked-edge entry check and the return to the depot.
+- **Operator directives.** `OperatorConsole` queues each directive for the next tick.
+  - When one is due, the clock runs the OPERATOR phase before WEATHER. The Operator agent sends
+    one FIPA-REQUEST per directive and keeps the barrier closed until every answer is in.
+  - Each agent decides in its own `onDirective`. The Weather agent adds bursts, rate, incidents
+    and clearances to its replay; the Orchestrator applies overrides and queues repairs for this
+    tick's REPAIR phase; the Plow changes its `PlowMachine`.
+  - The Plow FSM's Failed state is no longer final, so a repair can return it to Idle; the
+    Orchestrator sees the repaired Plow in World and lets it bid again.
+  - `ADD_PLOW` is a platform action, run by the runtime at the tick boundary like a scripted
+    join.
+  - The planner's `fipa-request` responder ignores directive conversations.
+- **City map.** `DistrictMapView` projects longitude/latitude to the screen and draws, in this
+  order:
+  1. the basemap (areas, rivers, roads cased by class, railway);
+  2. the network roads, then one lane per direction coloured by the ledger;
+  3. labels placed along straight runs with collision avoidance, highway shields and landmarks;
+  4. the agents' state.
+
+  Road widths follow real widths in metres down to a minimum in pixels, so zooming in shows
+  single blocks and zooming out shows the whole city centre.
 - **Agent construction.** Agents are constructed by `AgentLauncher` and handed to JADE with
   `acceptNewAgent`, so each receives its `RunContext` (World permissions, configuration,
   activity bus, barrier) through the constructor. A Plow joining mid-run is started the same
@@ -438,8 +600,14 @@ codebase/
 - **Swing monitor.** A Swing monitor was added on top of the console, CSV and JADE tools. A1
   lists "a map dashboard" as out of scope; it is a visualization of agent state, not a
   production dashboard.
-- **District.** The ~300-edge district is synthetic (the A2 §12.2 fallback), not prepared
-  street data.
+- **District.** The ~300-edge district is Calgary's Beltline grid placed by hand from the public
+  street grid at sketch-map accuracy, with real names and one-way pairs. It is not prepared
+  street data (see *About the map data*).
+- **Operator role (addition).** A2 has no human-in-the-loop role. The Operator agent, its
+  Directive protocol and phase 0 (OPERATOR) were added so a person can give input to the
+  agents during a run. Phase 0 only runs in ticks with a directive, so runs without operator
+  input have exactly the six phases of A2.
+- **Plow repair (addition).** A repaired Plow returns to Idle; in A2 Figure 13, Failed is final.
 - **Phase barrier.** A2 describes phase-completion acknowledgements; they are implemented as
   per-agent O2A acknowledgements plus a quiescence check (pending work, mailboxes, deliveries).
 - **Plow states.** The Plow state shown as Returning is Driving on a recovery path, and Left is

@@ -58,6 +58,7 @@ public final class RunConfiguration {
                 case "--network" -> cfg.set("input.network", need(args, ++i, a));
                 case "--fleet" -> cfg.set("input.fleet", need(args, ++i, a));
                 case "--scenario" -> cfg.set("input.scenario", need(args, ++i, a));
+                case "--operator" -> cfg.set("operator.script", need(args, ++i, a));
                 case "--tick-ms" -> cfg.set("clock.tickWallMillis", need(args, ++i, a));
                 case "--port" -> cfg.set("jade.localPort", need(args, ++i, a));
                 case "--out" -> cfg.set("output.dir", need(args, ++i, a));
@@ -93,6 +94,8 @@ public final class RunConfiguration {
                   --network FILE        district network JSON
                   --fleet FILE          fleet configuration JSON
                   --scenario FILE       storm scenario JSON
+                  --operator FILE       operator script: directives to replay (e.g. a run's
+                                        output/<runId>/operator-script.json)
                   --ticks N             stop after N ticks (default: scenario horizon)
                   --tick-ms N           wall-clock milliseconds per tick
                   --rma                 also open the JADE RMA GUI
@@ -106,11 +109,14 @@ public final class RunConfiguration {
                   --set key=value       override any property, e.g.
                                         --set allocation.policy=fixed   (A2 §12.2 baseline)
                                         --set planning.localSearch=false
+                Default inputs: Calgary Beltline district (288 streets), 6 plows, its six-hour storm.
                 Examples:
-                  scripts/run.sh --scenario data/sample/calm-6h.json          (no-disruption control)
-                  scripts/run.sh --network data/calgary/beltline-district.json \\
-                                 --scenario data/calgary/storm-6h.json --plows 6 (304-edge district)
-                  scripts/experiments.sh                                       (experiment matrix)
+                  scripts/run.sh --tick-ms 500                                  (slower: time to act)
+                  scripts/run.sh --scenario data/calgary/calm-6h.json            (no-disruption control)
+                  scripts/run.sh --network data/sample/district-grid.json \\
+                                 --scenario data/sample/storm-6h.json --plows 3   (5 x 5 test grid)
+                  scripts/run.sh --operator output/<runId>/operator-script.json (replay operator input)
+                  scripts/experiments.sh                                        (experiment matrix)
                 """;
     }
 

@@ -194,4 +194,45 @@ class PlowMachineTest {
         assertEquals(PlowStatus.LEFT, m.status());
         assertNotNull(m.start(new PlowMachine.Award("asg-2", 1, pkg())));
     }
+
+    @Test
+    void operatorRepairTowsAFailedPlowToTheDepotReadyToWork() {
+        Recorder r = new Recorder();
+        PlowMachine m = machine(30, 600, r);
+        assertFalse(m.repair(0), "a healthy Plow is not repaired");
+        m.start(new PlowMachine.Award("asg-1", 1, pkg()));
+        run(m, 0, 1);                                  // 600 m into edge 10
+        m.breakdown(1);
+        assertEquals(PlowStatus.FAILED, m.status());
+        assertEquals("BREAKDOWN", r.failed);
+        double service = m.serviceM();
+        assertTrue(m.repair(3));
+        assertEquals(PlowStatus.IDLE, m.status());
+        assertTrue(m.atDepot(), "towed to the depot");
+        assertEquals(30.0, m.saltKg(), 1e-9, "refilled");
+        assertEquals(service, m.serviceM(), 1e-9, "odometer keeps the distance driven; the tow is not on it");
+        assertNull(m.start(new PlowMachine.Award("asg-2", 2, pkg())), "accepts work again");
+        run(m, 4, 3);
+        assertEquals(List.of("demand-1", "demand-2"), r.serviced);
+    }
+
+    @Test
+    void speedFactorAppliesToNewRunsAndMidEdge() {
+        Recorder fast = new Recorder();
+        PlowMachine m = machine(30, 600, fast);
+        m.setSpeedFactor(2.0);                         // 45 s + 15 s + 10 s = 70 s
+        m.start(new PlowMachine.Award("asg-1", 1, pkg()));
+        run(m, 0, 3);
+        assertEquals("asg-1@1", fast.finished, "twice as fast: done in tick 1 instead of tick 2");
+
+        Recorder slow = new Recorder();
+        PlowMachine s = machine(30, 600, slow);
+        s.start(new PlowMachine.Award("asg-1", 1, pkg()));
+        run(s, 0, 1);
+        assertEquals(600, s.offsetM(), 1e-6);
+        s.setSpeedFactor(0.5);                         // the remaining 300 m at 5 m/s: 60 s
+        assertEquals(600, s.offsetM(), 1e-6, "the part already driven is kept");
+        run(s, 1, 1);
+        assertEquals(List.of("demand-1"), slow.serviced, "edge 10 completed exactly at the end of tick 1");
+    }
 }

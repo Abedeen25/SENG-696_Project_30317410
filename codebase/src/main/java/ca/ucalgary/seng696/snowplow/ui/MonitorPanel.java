@@ -59,9 +59,11 @@ import java.util.function.Function;
  *   <li>Figure tiles: simulated time, event state, passes done, plan, fleet health, snow.</li>
  *   <li>Left: one card per agent with its avatar, status ring, state chip and message counters.</li>
  *   <li>Centre tabs: <b>Live network</b> (avatars with messages flying between them),
- *       <b>District map</b> (streets, depot, plows, selected route + route board) and
+ *       <b>City map</b> (Calgary street map with lanes, depot, plows, hazards, the
+ *       selected route and the route board) and
  *       <b>Message log</b> (every ACL message with its full content).</li>
- *   <li>Right: activity timeline of decisions with avatars.</li>
+ *   <li>Right: the <b>operator console</b> (directives to the agents, with their answers) and the
+ *       activity timeline of decisions with avatars.</li>
  * </ul>
  *
  * <p>It is one {@link ActivitySink}: it shows exactly the records that go to the CSV log and
@@ -79,7 +81,9 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
 
     // agents
     private final Map<String, AgentCard> cards = new LinkedHashMap<>();
+    private final JPanel cardList = new JPanel();
     private final AgentNetworkView network;
+    private OperatorPanel operator;
 
     // map + route board
     private final DistrictMapView map;
@@ -138,14 +142,10 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
 
         // ---- agents column
-        JPanel cardList = new JPanel();
         cardList.setOpaque(false);
         cardList.setLayout(new BoxLayout(cardList, BoxLayout.Y_AXIS));
         for (String a : ctx.agentNames()) {
-            AgentCard c = new AgentCard(a);
-            cards.put(a, c);
-            cardList.add(c);
-            cardList.add(Box.createVerticalStrut(2));
+            addCard(a);
         }
         JScrollPane cardScroll = bare(new JScrollPane(cardList));
         cardScroll.setPreferredSize(new Dimension(300, 400));
@@ -154,7 +154,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         // ---- live network
         network = new AgentNetworkView(ctx.agentNames());
 
-        // ---- district map + route board
+        // ---- city map + route board
         map = new DistrictMapView(ctx.world().network(), ctx.world());
         routes = new RouteBoardTableModel(ctx.world().network());
         routeTable = new JTable(routes);
@@ -187,6 +187,33 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         mapPane.setResizeWeight(0.8);
         mapPane.setBorder(null);
         mapPane.setOpaque(false);
+
+        // ---- operator console beside the map
+        operator = new OperatorPanel(ctx, map);
+        map.setListener(new DistrictMapView.MapListener() {
+            @Override
+            public void streetClicked(ca.ucalgary.seng696.snowplow.domain.DirectedEdge edge, java.awt.event.MouseEvent e,
+                                      boolean popup) {
+                operator.selectStreet(edge);
+                if (popup) {
+                    operator.streetMenu(edge).show(map, e.getX(), e.getY());
+                }
+            }
+
+            @Override
+            public void plowClicked(long plowId, java.awt.event.MouseEvent e, boolean popup) {
+                operator.selectPlow(plowId);
+                if (popup) {
+                    operator.plowMenu(plowId).show(map, e.getX(), e.getY());
+                }
+            }
+
+            @Override
+            public void cleared() {
+                operator.selectStreet(null);
+            }
+        });
+
 
         // ---- message log
         messages = new RowTableModel<>(MAX_ROWS,
@@ -232,15 +259,23 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         messagePane.add(messageSplit, BorderLayout.CENTER);
 
         tabs.putClientProperty("JTabbedPane.tabType", "card");
+        tabs.addTab("City map", padded(mapPane));
         tabs.addTab("Live network", padded(network));
-        tabs.addTab("District map", padded(mapPane));
         tabs.addTab("Message log", padded(messagePane));
 
         // ---- activity timeline
         feed = new ActivityFeed(clock::clockText);
         JScrollPane feedScroll = bare(new JScrollPane(feed));
         feedScroll.setPreferredSize(new Dimension(360, 400));
-        JPanel activityColumn = Card.titled("Activity", feedScroll);
+        // right column: the operator console (input to the agents) and the activity timeline
+        JTabbedPane side = new JTabbedPane();
+        side.putClientProperty("JTabbedPane.tabType", "card");
+        side.addTab("Operator console", padded(operator));
+        side.addTab("Activity", padded(feedScroll));
+        side.setPreferredSize(new Dimension(372, 400));
+        JPanel activityColumn = new JPanel(new BorderLayout());
+        activityColumn.setOpaque(false);
+        activityColumn.add(side, BorderLayout.CENTER);
 
         JPanel body = new JPanel(new BorderLayout(12, 0));
         body.setOpaque(false);
@@ -346,11 +381,17 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     }
 
     private void apply(ActivityEvent e) {
+        if (isPlow(e.agent()) && !cards.containsKey(e.agent())) {
+            addCard(e.agent()); // a Plow the operator added during the run
+            network.addAgent(e.agent());
+            cardList.revalidate();
+        }
         switch (e.type()) {
             case TICK -> {
                 refreshTiles();
                 refreshRoutes();
                 map.repaint();
+                operator.refresh();
             }
             case AGENT_STATE -> {
                 AgentCard c = cards.get(e.agent());
@@ -397,6 +438,34 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
                 }
             }
         }
+    }
+
+    private void addCard(String agent) {
+        AgentCard c = new AgentCard(agent);
+        c.setToolTipText("right-click: ask " + agent + " to …");
+        c.addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mousePressed(java.awt.event.MouseEvent e) {
+                popup(e);
+            }
+
+            @Override
+            public void mouseReleased(java.awt.event.MouseEvent e) {
+                popup(e);
+            }
+
+            private void popup(java.awt.event.MouseEvent e) {
+                if (e.isPopupTrigger() && operator != null) {
+                    javax.swing.JPopupMenu m = operator.agentMenu(agent);
+                    if (m != null) {
+                        m.show(c, e.getX(), e.getY());
+                    }
+                }
+            }
+        });
+        cards.put(agent, c);
+        cardList.add(c);
+        cardList.add(Box.createVerticalStrut(2));
     }
 
     private static boolean isPlow(String agent) {
@@ -484,6 +553,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
             refreshRoutes();
             pause.setEnabled(false);
             pause.setText("✔  Finished");
+            operator.refresh();
         });
     }
 
@@ -504,7 +574,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
 
     /**
      * Renders the GUI off-screen to PNGs (works without a display), one per tab:
-     * {@code name.png} (live network), {@code name-map.png} (district map) and
+     * {@code name-map.png} (city map), {@code name.png} (live network) and
      * {@code name-messages.png} (message log). Pending updates are flushed first.
      *
      * @return the files written
@@ -513,7 +583,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         SwingUtilities.invokeAndWait(() -> { }); // drain queued updates
         String name = png.getFileName().toString().replaceFirst("\\.png$", "");
         Path dir = png.toAbsolutePath().getParent();
-        String[] suffix = {"", "-map", "-messages"};
+        String[] suffix = {"-map", "", "-messages"};
         List<Path> written = new ArrayList<>();
         Exception[] failure = new Exception[1];
         SwingUtilities.invokeAndWait(() -> {

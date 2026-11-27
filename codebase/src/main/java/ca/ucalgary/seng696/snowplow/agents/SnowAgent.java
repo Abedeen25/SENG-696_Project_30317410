@@ -21,6 +21,9 @@ import jade.domain.FIPAException;
 import jade.domain.FIPANames;
 import jade.lang.acl.ACLMessage;
 
+import ca.ucalgary.seng696.snowplow.behaviours.DirectiveReceiver;
+import ca.ucalgary.seng696.snowplow.ontology.OperatorDirective;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveOutcome;
 import java.util.ArrayList;
 import java.util.Date;
 import java.util.List;
@@ -52,6 +55,23 @@ public abstract class SnowAgent extends Agent {
     protected void onTick(TickNotice tick) {
     }
 
+    /**
+     * Operator directive addressed to this agent (FIPA-REQUEST from the Operator agent, delivered
+     * in the OPERATOR phase). The agent decides: apply it to its own state or refuse it.
+     * Default: refuse.
+     */
+    protected DirectiveOutcome onDirective(OperatorDirective d) {
+        return DirectiveOutcome.refused(getLocalName() + " takes no " + d.getKind() + " directive");
+    }
+
+    private DirectiveOutcome directive(OperatorDirective d) {
+        DirectiveOutcome out = onDirective(d);
+        record("DIRECTIVE_RESULT", "directiveId=" + d.getDirectiveId() + ";kind=" + d.getKind() + ";applied="
+                + out.applied() + ";tick=" + tick());
+        decision((out.applied() ? "operator " : "refused operator ") + d.getDirectiveId() + ": " + out.summary());
+        return out;
+    }
+
     /** Extra DF service properties (e.g. plowId). */
     protected void describeService(ServiceDescription sd) {
     }
@@ -67,6 +87,7 @@ public abstract class SnowAgent extends Agent {
         getContentManager().registerOntology(SnowOntology.getInstance());
         setEnabledO2ACommunication(true, 0);
         addBehaviour(new TickDispatcher(this, this::onTick, () -> ctx.quiet().ack()));
+        addBehaviour(new DirectiveReceiver(this, this::directive));
         onSetup();
         registerWithDf();
     }

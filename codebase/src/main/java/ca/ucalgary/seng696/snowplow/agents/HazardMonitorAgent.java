@@ -1,5 +1,8 @@
 package ca.ucalgary.seng696.snowplow.agents;
 
+import ca.ucalgary.seng696.snowplow.operator.DirectiveOutcome;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveKind;
+import ca.ucalgary.seng696.snowplow.ontology.OperatorDirective;
 import ca.ucalgary.seng696.snowplow.behaviours.ServiceDiscovery;
 import ca.ucalgary.seng696.snowplow.behaviours.StreamReceiver;
 import ca.ucalgary.seng696.snowplow.behaviours.WeatherSubscriber;
@@ -74,6 +77,30 @@ public class HazardMonitorAgent extends SnowAgent {
                 found -> addBehaviour(new WeatherSubscriber(this, found.get(0), this::onWeather))));
         addBehaviour(new StreamReceiver(this, SnowVocabulary.PROTOCOL_OBSERVATION, this::onObservation));
         showState();
+    }
+
+    @Override
+    protected DirectiveOutcome onDirective(OperatorDirective d) {
+        if (!DirectiveKind.SET_TRUST.name().equals(d.getKind())) {
+            return super.onDirective(d);
+        }
+        double w = d.getAmount();
+        if (w < 0 || w > 1) {
+            return DirectiveOutcome.refused("a reporter weight must be in [0, 1]");
+        }
+        double official = register.weightOfficial();
+        double plow = register.weightPlow();
+        switch (d.getValue().toLowerCase(java.util.Locale.ROOT)) {
+            case "official" -> register.setWeights(w, plow);
+            case "plow" -> register.setWeights(official, w);
+            default -> {
+                return DirectiveOutcome.refused("reporter must be official or plow, not " + d.getValue());
+            }
+        }
+        showState();
+        return DirectiveOutcome.applied(String.format(java.util.Locale.ROOT,
+                "reporter weights now official %.2f, plow %.2f (were %.2f, %.2f); new evidence is scored with them",
+                register.weightOfficial(), register.weightPlow(), official, plow));
     }
 
     // ---- evidence intake ------------------------------------------------------------------------

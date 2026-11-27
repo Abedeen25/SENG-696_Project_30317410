@@ -35,13 +35,22 @@ public final class HazardAuthority {
                          Decision last) {
     }
 
-    private final double verifyThreshold;
+    private double verifyThreshold;
     private final Map<String, Known> hazards = new LinkedHashMap<>();
     private final List<Decision> history = new ArrayList<>();
     private int nextDecision = 1;
 
     public HazardAuthority(double verifyThreshold) {
         this.verifyThreshold = verifyThreshold;
+    }
+
+    /** Confidence needed to verify (operator directive SET_VERIFY_THRESHOLD). */
+    public double verifyThreshold() {
+        return verifyThreshold;
+    }
+
+    public void setVerifyThreshold(double t) {
+        this.verifyThreshold = t;
     }
 
     /** Applies the review policy to an assessment. */

@@ -96,8 +96,8 @@ public final class HazardRegister {
 
     private final StreetNetwork network;
     private final int windowTicks;
-    private final double weightOfficial;
-    private final double weightPlow;
+    private double weightOfficial;
+    private double weightPlow;
     private final Map<String, Candidate> hazards = new LinkedHashMap<>();
     private final Set<String> seenObservations = new HashSet<>();
     private int nextHazard = 1;
@@ -108,6 +108,15 @@ public final class HazardRegister {
         this.weightOfficial = weightOfficial;
         this.weightPlow = weightPlow;
     }
+
+    /** Reporter weights of equation (5) (operator directive SET_TRUST). New scores use them. */
+    public void setWeights(double official, double plow) {
+        this.weightOfficial = official;
+        this.weightPlow = plow;
+    }
+
+    public double weightOfficial() { return weightOfficial; }
+    public double weightPlow() { return weightPlow; }
 
     /** UC-H1: validate, classify, cluster and rescore one observation. */
     public Result accept(String observationId, String reporterId, SourceKind source, long edgeId, int tick,

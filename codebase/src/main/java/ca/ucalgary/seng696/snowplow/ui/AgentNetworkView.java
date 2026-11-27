@@ -57,9 +57,17 @@ final class AgentNetworkView extends JComponent {
     private double nodeSize = 64;
 
     AgentNetworkView(List<String> agents) {
-        this.agents = agents;
+        this.agents = new ArrayList<>(agents);
         setPreferredSize(new Dimension(700, 480));
         setToolTipText("");
+    }
+
+    /** A Plow that joined during the run. */
+    void addAgent(String agent) {
+        if (!agents.contains(agent)) {
+            agents.add(agent);
+            repaint();
+        }
     }
 
     void setState(String agent, String state) {
@@ -163,6 +171,9 @@ final class AgentNetworkView extends JComponent {
         layout.put(SnowVocabulary.AGENT_WEATHER, new Point2D.Double(w * 0.5, h * 0.13));
         layout.put(SnowVocabulary.AGENT_PLANNER, new Point2D.Double(w * 0.16, h * 0.30));
         layout.put(SnowVocabulary.AGENT_HAZARD_MONITOR, new Point2D.Double(w * 0.84, h * 0.30));
+        if (agents.contains(SnowVocabulary.AGENT_OPERATOR)) {
+            layout.put(SnowVocabulary.AGENT_OPERATOR, new Point2D.Double(w * 0.12, h * 0.09));
+        }
         int n = plows.size();
         for (int i = 0; i < n; i++) {
             double x = n == 1 ? w * 0.5 : w * (0.14 + 0.72 * i / (n - 1.0));
@@ -179,6 +190,12 @@ final class AgentNetworkView extends JComponent {
         l.add(new String[]{o, SnowVocabulary.AGENT_PLANNER});
         l.add(new String[]{o, hm});
         l.add(new String[]{hm, SnowVocabulary.AGENT_WEATHER});
+        if (agents.contains(SnowVocabulary.AGENT_OPERATOR)) {
+            String op = SnowVocabulary.AGENT_OPERATOR; // directives to Plows fly without a drawn link
+            l.add(new String[]{op, o});
+            l.add(new String[]{op, SnowVocabulary.AGENT_WEATHER});
+            l.add(new String[]{op, SnowVocabulary.AGENT_PLANNER});
+        }
         for (String a : agents) {
             if (a.startsWith(SnowVocabulary.PLOW_PREFIX)) {
                 l.add(new String[]{o, a});

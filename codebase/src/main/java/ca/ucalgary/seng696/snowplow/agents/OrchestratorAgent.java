@@ -53,6 +53,10 @@ import jade.domain.FIPANames;
 import jade.lang.acl.ACLMessage;
 import jade.proto.SubscriptionInitiator;
 
+import ca.ucalgary.seng696.snowplow.ontology.OperatorDirective;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveKind;
+import ca.ucalgary.seng696.snowplow.operator.DirectiveOutcome;
+import ca.ucalgary.seng696.snowplow.domain.DirectedEdge;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -131,6 +135,10 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
     private final Set<String> abandoned = new TreeSet<>();
     private final Map<String, List<String>> overridesOfHazard = new HashMap<>();
     private HazardAuthority authority;
+    private int replanInterval;
+    /** Operator closures and priority overrides: edge → key in {@link #overridesOfHazard}. */
+    private final Map<Long, String> operatorClosures = new TreeMap<>();
+    private final Map<Long, String> operatorPriority = new TreeMap<>();
 
     // Reconciliation and outcomes
     private final Set<String> reconciledReceipts = new HashSet<>();
@@ -153,6 +161,7 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         fixedPolicy = "fixed".equalsIgnoreCase(ctx.config().get("allocation.policy"));
         ctx.stats().policy(fixedPolicy ? "fixed" : "adaptive");
         authority = new HazardAuthority(ctx.config().getDouble("hazard.verifyConfidence"));
+        replanInterval = ctx.config().getInt("planning.replanIntervalTicks");
         addBehaviour(new ServiceDiscovery(this, SnowVocabulary.SERVICE_ROUTE_PLANNING, found -> {
             planner = found.get(0);
             decision("discovered route planner: " + planner.getLocalName());
@@ -214,13 +223,13 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         if (eventId == null && lastForecast >= trigger) {
             openEvent(tick, trigger);
         }
+        returnRepairedPlows();
         if (eventId == null || status == EventStatus.CLOSED || status == EventStatus.INCOMPLETE) {
             return;
         }
         if (!needPlan && pendingRequestId == null) {
             Set<String> residual = residual();
-            int interval = ctx.config().getInt("planning.replanIntervalTicks");
-            if (!residual.isEmpty() && tick - lastPlanTick >= interval) {
+            if (!residual.isEmpty() && tick - lastPlanTick >= replanInterval) {
                 needPlan = true;
                 planCause = residual.size() + " unplanned pass(es) (new snow generation or released work)";
             }
@@ -245,6 +254,18 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
             allocate("retry after " + retry + " ticks");
         } else {
             allocate("open packages");
+        }
+    }
+
+    /** A failed Plow that was repaired (operator directive) is healthy again (read from World). */
+    private void returnRepairedPlows() {
+        for (Long id : List.copyOf(failedPlows)) {
+            PlowState s = ctx.world().plowStates().get(id);
+            if (s != null && s.status() != PlowStatus.FAILED && s.status() != PlowStatus.LEFT) {
+                failedPlows.remove(id);
+                availabilityChanged = true;
+                decision("plow-" + id + " is back in service after repair → it can bid again");
+            }
         }
     }
 
@@ -718,6 +739,198 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         return ended;
     }
 
+    // ---- operator directives -------------------------------------------------------------------
+
+    @Override
+    protected DirectiveOutcome onDirective(OperatorDirective d) {
+        DirectiveKind kind;
+        try {
+            kind = DirectiveKind.valueOf(d.getKind());
+        } catch (IllegalArgumentException e) {
+            return DirectiveOutcome.refused("unknown directive " + d.getKind());
+        }
+        int tick = tick();
+        DirectiveOutcome out = switch (kind) {
+            case CLOSE_STREET -> closeStreet(d, tick);
+            case REOPEN_STREET -> reopenStreet(d, tick);
+            case PRIORITIZE_STREET -> prioritizeStreet(d, tick);
+            case SET_POLICY -> setPolicy(d.getValue(), tick);
+            case REPLAN_NOW -> replanNow();
+            case SET_REPLAN_INTERVAL -> {
+                if (d.getTicks() < 1 || d.getTicks() > 500) {
+                    yield DirectiveOutcome.refused("interval must be 1..500 ticks");
+                }
+                int before = replanInterval;
+                replanInterval = d.getTicks();
+                yield DirectiveOutcome.applied("routine re-plans at most every " + replanInterval + " tick(s) (was "
+                        + before + ")");
+            }
+            case SET_VERIFY_THRESHOLD -> {
+                if (d.getAmount() <= 0 || d.getAmount() > 1) {
+                    yield DirectiveOutcome.refused("threshold must be in (0, 1]");
+                }
+                double before = authority.verifyThreshold();
+                authority.setVerifyThreshold(d.getAmount());
+                yield DirectiveOutcome.applied(String.format(java.util.Locale.ROOT,
+                        "hazards are verified at confidence ≥ %.2f (was %.2f)", d.getAmount(), before));
+            }
+            default -> super.onDirective(d);
+        };
+        showState();
+        return out;
+    }
+
+    /** The edge and, for a two-way street, its twin. */
+    private List<Long> streetOf(long edgeId) {
+        DirectedEdge e = ctx.world().network().edge(edgeId);
+        if (e == null) {
+            return List.of();
+        }
+        List<Long> l = new ArrayList<>(List.of(edgeId));
+        if (e.twinEdgeId() != null && ctx.world().network().edge(e.twinEdgeId()) != null) {
+            l.add(e.twinEdgeId());
+        }
+        return l;
+    }
+
+    private DirectiveOutcome closeStreet(OperatorDirective d, int tick) {
+        List<Long> street = streetOf(d.getEdgeId());
+        if (street.isEmpty()) {
+            return DirectiveOutcome.refused("no edge " + d.getEdgeId());
+        }
+        String key = "operator-" + d.getDirectiveId();
+        List<String> applied = new ArrayList<>();
+        for (long e : street) {
+            if (operatorClosures.containsKey(e)) {
+                continue;
+            }
+            EdgeOverride o = new EdgeOverride("ovr-" + d.getDirectiveId() + "-block-" + e, d.getDirectiveId(), key, e,
+                    OverrideKind.BLOCK, tick, null);
+            if (ctx.world().applyOverride(o)) {
+                applied.add(o.overrideId());
+                operatorClosures.put(e, key);
+                overridesOfHazard.computeIfAbsent(key, k -> new ArrayList<>()).add(o.overrideId());
+                record("OVERRIDE", "overrideId=" + o.overrideId() + ";hazardId=" + key + ";edgeId=" + e
+                        + ";kind=BLOCK;action=APPLY;tick=" + tick);
+                RunStats.Disruption dis = ctx.stats().disruption("closure-" + d.getDirectiveId() + "-e" + e, "CLOSURE", tick);
+                pendingRepairs.add(new Repair("BLOCK", e, key, dis, new TreeSet<>()));
+            }
+        }
+        if (applied.isEmpty()) {
+            return DirectiveOutcome.refused("edge " + d.getEdgeId() + " is already closed by the operator");
+        }
+        return DirectiveOutcome.applied("closed edge(s) " + street + " (" + String.join(", ", applied) + ")"
+                + (status == EventStatus.CLOSED || status == EventStatus.INCOMPLETE || eventId == null
+                ? "" : " → affected routes are repaired in this tick's REPAIR phase"));
+    }
+
+    private DirectiveOutcome reopenStreet(OperatorDirective d, int tick) {
+        List<Long> street = streetOf(d.getEdgeId()).stream().filter(operatorClosures::containsKey).toList();
+        if (street.isEmpty()) {
+            return DirectiveOutcome.refused("edge " + d.getEdgeId() + " is not closed by the operator"
+                    + (ctx.world().blockedEdges().contains(d.getEdgeId())
+                    ? " (a verified hazard blocks it: clear its incident instead)" : ""));
+        }
+        List<String> ended = new ArrayList<>();
+        for (long e : street) {
+            String key = operatorClosures.remove(e);
+            ended.addAll(endOverrides(key, tick));
+            Set<String> unblocked = new TreeSet<>();
+            ctx.world().ledger().outstandingOn(e).forEach(x -> unblocked.add(x.demandId()));
+            RunStats.Disruption dis = ctx.stats().disruption("reopen-" + d.getDirectiveId() + "-e" + e, "UNBLOCK", tick);
+            if (!ctx.world().blockedEdges().contains(e)) {
+                dis.affectedDemandIds.addAll(unblocked);
+                deferredKnown.removeAll(unblocked);
+            }
+            pendingRepairs.add(new Repair("UNBLOCK", e, key, dis, unblocked));
+        }
+        return DirectiveOutcome.applied("reopened edge(s) " + street + " (ended " + ended + ")"
+                + (street.stream().anyMatch(ctx.world().blockedEdges()::contains)
+                ? "; a verified hazard still blocks part of it" : "; deferred passes can be planned again"));
+    }
+
+    private DirectiveOutcome prioritizeStreet(OperatorDirective d, int tick) {
+        List<Long> street = streetOf(d.getEdgeId());
+        if (street.isEmpty()) {
+            return DirectiveOutcome.refused("no edge " + d.getEdgeId());
+        }
+        String key = "operator-" + d.getDirectiveId();
+        List<String> promotedAll = new ArrayList<>();
+        int overrides = 0;
+        for (long e : street) {
+            if (operatorPriority.containsKey(e)) {
+                continue;
+            }
+            EdgeOverride o = new EdgeOverride("ovr-" + d.getDirectiveId() + "-p1-" + e, d.getDirectiveId(), key, e,
+                    OverrideKind.PRIORITY_ONE, tick, null);
+            if (!ctx.world().applyOverride(o)) {
+                continue;
+            }
+            overrides++;
+            operatorPriority.put(e, key);
+            overridesOfHazard.computeIfAbsent(key, k -> new ArrayList<>()).add(o.overrideId());
+            record("OVERRIDE", "overrideId=" + o.overrideId() + ";hazardId=" + key + ";edgeId=" + e
+                    + ";kind=PRIORITY_ONE;action=APPLY;tick=" + tick);
+            List<String> promoted = ctx.world().ledger().promote(e, tick, key);
+            for (String id : promoted) {
+                record("PROMOTION", "demandId=" + id + ";edgeId=" + e + ";toPriority=1;hazardId=" + key + ";tick=" + tick);
+            }
+            promotedAll.addAll(promoted);
+            if (!promoted.isEmpty()) {
+                RunStats.Disruption dis = ctx.stats().disruption("priority-" + d.getDirectiveId() + "-e" + e, "PRIORITY", tick);
+                dis.affectedDemandIds.addAll(promoted);
+                pendingRepairs.add(new Repair("PRIORITY", e, key, dis, new TreeSet<>(promoted)));
+            }
+        }
+        if (overrides == 0) {
+            return DirectiveOutcome.refused("edge " + d.getEdgeId() + " is already priority 1 by operator request");
+        }
+        return DirectiveOutcome.applied("edge(s) " + street + " are class 1 for the rest of the event; "
+                + promotedAll.size() + " unfinished pass(es) promoted" + (promotedAll.isEmpty() ? ""
+                : " → packages holding them are repaired"));
+    }
+
+    private DirectiveOutcome setPolicy(String value, int tick) {
+        boolean fixed;
+        if ("fixed".equalsIgnoreCase(value)) {
+            fixed = true;
+        } else if ("adaptive".equalsIgnoreCase(value)) {
+            fixed = false;
+        } else {
+            return DirectiveOutcome.refused("policy must be adaptive or fixed, not " + value);
+        }
+        if (fixed == fixedPolicy) {
+            return DirectiveOutcome.refused("the policy is already " + value.toLowerCase());
+        }
+        fixedPolicy = fixed;
+        ctx.stats().policy((fixed ? "fixed" : "adaptive") + " (switched by the operator at tick " + tick + ")");
+        if (fixed) {
+            return DirectiveOutcome.applied("fixed-assignment baseline from now on: awards are no longer revoked "
+                    + "or reassigned");
+        }
+        int left = abandoned.size();
+        abandoned.clear();
+        if (eventId != null && status != EventStatus.CLOSED && status != EventStatus.INCOMPLETE) {
+            needPlan = true;
+            planCause = "policy switched to adaptive";
+        }
+        return DirectiveOutcome.applied("adaptive repair from now on" + (left == 0 ? ""
+                : "; " + left + " pass(es) the baseline had left are planned again"));
+    }
+
+    private DirectiveOutcome replanNow() {
+        if (eventId == null) {
+            return DirectiveOutcome.refused("no snow event is open yet");
+        }
+        if (status == EventStatus.CLOSED || status == EventStatus.INCOMPLETE) {
+            return DirectiveOutcome.refused("the event is already " + label(status));
+        }
+        needPlan = true;
+        planCause = "operator request";
+        return DirectiveOutcome.applied("a new plan revision over all unawarded work is requested in this tick's "
+                + "ALLOCATE phase" + (pendingRequestId != null ? " (after " + pendingRequestId + " returns)" : ""));
+    }
+
     // ---- REPAIR phase: the repair transaction (A2 §4.2) ------------------------------------------
 
     private void repair(int tick) {
@@ -735,7 +948,7 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         List<String> summary = new ArrayList<>();
         for (Repair r : batch) {
             Set<String> released = new TreeSet<>(r.released());
-            if (!fixedPolicy && (r.kind().equals("BLOCK") || r.kind().equals("ICE"))) {
+            if (!fixedPolicy && (r.kind().equals("BLOCK") || r.kind().equals("ICE") || r.kind().equals("PRIORITY"))) {
                 for (Assignment a : board.active()) {
                     if (affected(a, r)) {
                         board.revoke(a.assignmentId(), tick);
@@ -790,7 +1003,7 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         if (p == null) {
             return false;
         }
-        if (r.kind().equals("ICE")) {
+        if (r.kind().equals("ICE") || r.kind().equals("PRIORITY")) {
             // A priority change invalidates packages holding promoted (or ice) work.
             return p.steps().stream().anyMatch(s -> s.demandId() != null && r.released().contains(s.demandId())
                     && !ctx.world().ledger().isDone(s.demandId()));

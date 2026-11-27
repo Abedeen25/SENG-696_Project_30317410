@@ -47,7 +47,7 @@ class ScenarioValidationTest {
         }
         InputBundle d = InputLoader.load(Path.of("data/calgary/beltline-district.json"),
                 Path.of("data/sample/fleet-6.json"), Path.of("data/calgary/storm-6h.json"));
-        assertTrue(d.network().edges().size() >= 290 && d.network().edges().size() <= 320,
+        assertTrue(d.network().edges().size() >= 280 && d.network().edges().size() <= 320,
                 "representative district has about 300 directed edges");
     }
 

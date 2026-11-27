@@ -1,7 +1,7 @@
 {
  "formatVersion": 1,
  "name": "Synthetic 5x5 grid district",
- "source": "synthetic directed grid (A2 12.2 fallback); 400 m blocks near downtown Calgary",
+ "source": "synthetic directed grid (A2 12.2 fallback); 400 m blocks placed between 13-29 Avenue SW and 12-2 Street SW in Calgary, named after the nearest streets; basemap from scripts/calgary_basemap.py",
  "depot": {
   "depotId": 1,
   "nodeId": 1
@@ -152,7 +152,9 @@
      51.04
     ]
    ],
-   "twin": 2
+   "twin": 2,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 2,
@@ -172,7 +174,9 @@
      51.04
     ]
    ],
-   "twin": 1
+   "twin": 1,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 3,
@@ -192,7 +196,9 @@
      51.04
     ]
    ],
-   "twin": 4
+   "twin": 4,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 4,
@@ -212,7 +218,9 @@
      51.04
     ]
    ],
-   "twin": 3
+   "twin": 3,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 5,
@@ -232,7 +240,9 @@
      51.04
     ]
    ],
-   "twin": 6
+   "twin": 6,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 6,
@@ -252,7 +262,9 @@
      51.04
     ]
    ],
-   "twin": 5
+   "twin": 5,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 7,
@@ -272,7 +284,9 @@
      51.04
     ]
    ],
-   "twin": 8
+   "twin": 8,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 8,
@@ -292,7 +306,9 @@
      51.04
     ]
    ],
-   "twin": 7
+   "twin": 7,
+   "name": "13 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 9,
@@ -311,7 +327,9 @@
      -114.08429,
      51.036407
     ]
-   ]
+   ],
+   "name": "18 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 10,
@@ -330,7 +348,9 @@
      -114.07858,
      51.036407
     ]
-   ]
+   ],
+   "name": "18 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 11,
@@ -349,7 +369,9 @@
      -114.07287,
      51.036407
     ]
-   ]
+   ],
+   "name": "18 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 12,
@@ -368,7 +390,9 @@
      -114.06716,
      51.036407
     ]
-   ]
+   ],
+   "name": "18 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 13,
@@ -388,7 +412,9 @@
      51.032814
     ]
    ],
-   "twin": 14
+   "twin": 14,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 14,
@@ -408,7 +434,9 @@
      51.032814
     ]
    ],
-   "twin": 13
+   "twin": 13,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 15,
@@ -428,7 +456,9 @@
      51.032814
     ]
    ],
-   "twin": 16
+   "twin": 16,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 16,
@@ -448,7 +478,9 @@
      51.032814
     ]
    ],
-   "twin": 15
+   "twin": 15,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 17,
@@ -468,7 +500,9 @@
      51.032814
     ]
    ],
-   "twin": 18
+   "twin": 18,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 18,
@@ -488,7 +522,9 @@
      51.032814
     ]
    ],
-   "twin": 17
+   "twin": 17,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 19,
@@ -508,7 +544,9 @@
      51.032814
     ]
    ],
-   "twin": 20
+   "twin": 20,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 20,
@@ -528,7 +566,9 @@
      51.032814
     ]
    ],
-   "twin": 19
+   "twin": 19,
+   "name": "22 Avenue SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 21,
@@ -547,7 +587,9 @@
      -114.09,
      51.02922
     ]
-   ]
+   ],
+   "name": "26 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 22,
@@ -566,7 +608,9 @@
      -114.08429,
      51.02922
     ]
-   ]
+   ],
+   "name": "26 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 23,
@@ -585,7 +629,9 @@
      -114.07858,
      51.02922
     ]
-   ]
+   ],
+   "name": "26 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 24,
@@ -604,7 +650,9 @@
      -114.07287,
      51.02922
     ]
-   ]
+   ],
+   "name": "26 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 25,
@@ -624,7 +672,9 @@
      51.025627
     ]
    ],
-   "twin": 26
+   "twin": 26,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 26,
@@ -644,7 +694,9 @@
      51.025627
     ]
    ],
-   "twin": 25
+   "twin": 25,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 27,
@@ -664,7 +716,9 @@
      51.025627
     ]
    ],
-   "twin": 28
+   "twin": 28,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 28,
@@ -684,7 +738,9 @@
      51.025627
     ]
    ],
-   "twin": 27
+   "twin": 27,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 29,
@@ -704,7 +760,9 @@
      51.025627
     ]
    ],
-   "twin": 30
+   "twin": 30,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 30,
@@ -724,7 +782,9 @@
      51.025627
     ]
    ],
-   "twin": 29
+   "twin": 29,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 31,
@@ -744,7 +804,9 @@
      51.025627
     ]
    ],
-   "twin": 32
+   "twin": 32,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 32,
@@ -764,7 +826,9 @@
      51.025627
     ]
    ],
-   "twin": 31
+   "twin": 31,
+   "name": "29 Avenue SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 33,
@@ -784,7 +848,9 @@
      51.036407
     ]
    ],
-   "twin": 34
+   "twin": 34,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 34,
@@ -804,7 +870,9 @@
      51.04
     ]
    ],
-   "twin": 33
+   "twin": 33,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 35,
@@ -824,7 +892,9 @@
      51.032814
     ]
    ],
-   "twin": 36
+   "twin": 36,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 36,
@@ -844,7 +914,9 @@
      51.036407
     ]
    ],
-   "twin": 35
+   "twin": 35,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 37,
@@ -864,7 +936,9 @@
      51.02922
     ]
    ],
-   "twin": 38
+   "twin": 38,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 38,
@@ -884,7 +958,9 @@
      51.032814
     ]
    ],
-   "twin": 37
+   "twin": 37,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 39,
@@ -904,7 +980,9 @@
      51.025627
     ]
    ],
-   "twin": 40
+   "twin": 40,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 40,
@@ -924,7 +1002,9 @@
      51.02922
     ]
    ],
-   "twin": 39
+   "twin": 39,
+   "name": "12 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 41,
@@ -944,7 +1024,9 @@
      51.036407
     ]
    ],
-   "twin": 42
+   "twin": 42,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 42,
@@ -964,7 +1046,9 @@
      51.04
     ]
    ],
-   "twin": 41
+   "twin": 41,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 43,
@@ -984,7 +1068,9 @@
      51.032814
     ]
    ],
-   "twin": 44
+   "twin": 44,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 44,
@@ -1004,7 +1090,9 @@
      51.036407
     ]
    ],
-   "twin": 43
+   "twin": 43,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 45,
@@ -1024,7 +1112,9 @@
      51.02922
     ]
    ],
-   "twin": 46
+   "twin": 46,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 46,
@@ -1044,7 +1134,9 @@
      51.032814
     ]
    ],
-   "twin": 45
+   "twin": 45,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 47,
@@ -1064,7 +1156,9 @@
      51.025627
     ]
    ],
-   "twin": 48
+   "twin": 48,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 48,
@@ -1084,7 +1178,9 @@
      51.02922
     ]
    ],
-   "twin": 47
+   "twin": 47,
+   "name": "10 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 49,
@@ -1104,7 +1200,9 @@
      51.036407
     ]
    ],
-   "twin": 50
+   "twin": 50,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 50,
@@ -1124,7 +1222,9 @@
      51.04
     ]
    ],
-   "twin": 49
+   "twin": 49,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 51,
@@ -1144,7 +1244,9 @@
      51.032814
     ]
    ],
-   "twin": 52
+   "twin": 52,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 52,
@@ -1164,7 +1266,9 @@
      51.036407
     ]
    ],
-   "twin": 51
+   "twin": 51,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 53,
@@ -1184,7 +1288,9 @@
      51.02922
     ]
    ],
-   "twin": 54
+   "twin": 54,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 54,
@@ -1204,7 +1310,9 @@
      51.032814
     ]
    ],
-   "twin": 53
+   "twin": 53,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 55,
@@ -1224,7 +1332,9 @@
      51.025627
     ]
    ],
-   "twin": 56
+   "twin": 56,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 56,
@@ -1244,7 +1354,9 @@
      51.02922
     ]
    ],
-   "twin": 55
+   "twin": 55,
+   "name": "7 Street SW",
+   "roadClass": "arterial"
   },
   {
    "edgeId": 57,
@@ -1264,7 +1376,9 @@
      51.036407
     ]
    ],
-   "twin": 58
+   "twin": 58,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 58,
@@ -1284,7 +1398,9 @@
      51.04
     ]
    ],
-   "twin": 57
+   "twin": 57,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 59,
@@ -1304,7 +1420,9 @@
      51.032814
     ]
    ],
-   "twin": 60
+   "twin": 60,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 60,
@@ -1324,7 +1442,9 @@
      51.036407
     ]
    ],
-   "twin": 59
+   "twin": 59,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 61,
@@ -1344,7 +1464,9 @@
      51.02922
     ]
    ],
-   "twin": 62
+   "twin": 62,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 62,
@@ -1364,7 +1486,9 @@
      51.032814
     ]
    ],
-   "twin": 61
+   "twin": 61,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 63,
@@ -1384,7 +1508,9 @@
      51.025627
     ]
    ],
-   "twin": 64
+   "twin": 64,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 64,
@@ -1404,7 +1530,9 @@
      51.02922
     ]
    ],
-   "twin": 63
+   "twin": 63,
+   "name": "5 Street SW",
+   "roadClass": "local"
   },
   {
    "edgeId": 65,
@@ -1424,7 +1552,9 @@
      51.036407
     ]
    ],
-   "twin": 66
+   "twin": 66,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 66,
@@ -1444,7 +1574,9 @@
      51.04
     ]
    ],
-   "twin": 65
+   "twin": 65,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 67,
@@ -1464,7 +1596,9 @@
      51.032814
     ]
    ],
-   "twin": 68
+   "twin": 68,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 68,
@@ -1484,7 +1618,9 @@
      51.036407
     ]
    ],
-   "twin": 67
+   "twin": 67,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 69,
@@ -1504,7 +1640,9 @@
      51.02922
     ]
    ],
-   "twin": 70
+   "twin": 70,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 70,
@@ -1524,7 +1662,9 @@
      51.032814
     ]
    ],
-   "twin": 69
+   "twin": 69,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 71,
@@ -1544,7 +1684,9 @@
      51.025627
     ]
    ],
-   "twin": 72
+   "twin": 72,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   },
   {
    "edgeId": 72,
@@ -1564,7 +1706,742 @@
      51.02922
     ]
    ],
-   "twin": 71
+   "twin": 71,
+   "name": "2 Street SW",
+   "roadClass": "collector"
   }
- ]
+ ],
+ "basemap": {
+  "areas": [
+   {
+    "kind": "park",
+    "name": "Central Memorial Park",
+    "ring": [
+     [
+      -114.07128,
+      51.04072
+     ],
+     [
+      -114.06764,
+      51.04072
+     ],
+     [
+      -114.06764,
+      51.04143
+     ],
+     [
+      -114.07128,
+      51.04143
+     ]
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "Prince's Island Park",
+    "ring": [
+     [
+      -114.0795,
+      51.0548
+     ],
+     [
+      -114.075,
+      51.0545
+     ],
+     [
+      -114.07,
+      51.0546
+     ],
+     [
+      -114.0668,
+      51.0551
+     ],
+     [
+      -114.07,
+      51.0558
+     ],
+     [
+      -114.076,
+      51.0559
+     ],
+     [
+      -114.0792,
+      51.0555
+     ]
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "Shaw Millennium Park",
+    "ring": [
+     [
+      -114.0905,
+      51.0455
+     ],
+     [
+      -114.0862,
+      51.0455
+     ],
+     [
+      -114.0862,
+      51.0476
+     ],
+     [
+      -114.0905,
+      51.0476
+     ]
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "Fort Calgary",
+    "ring": [
+     [
+      -114.049,
+      51.047
+     ],
+     [
+      -114.0458,
+      51.047
+     ],
+     [
+      -114.0452,
+      51.0446
+     ],
+     [
+      -114.0488,
+      51.0441
+     ]
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "Calgary Zoo",
+    "ring": [
+     [
+      -114.0335,
+      51.0471
+     ],
+     [
+      -114.027,
+      51.0469
+     ],
+     [
+      -114.0248,
+      51.0452
+     ],
+     [
+      -114.03,
+      51.0448
+     ]
+    ]
+   },
+   {
+    "kind": "park",
+    "name": "Lindsay Park",
+    "ring": [
+     [
+      -114.064,
+      51.0345
+     ],
+     [
+      -114.0605,
+      51.0345
+     ],
+     [
+      -114.0605,
+      51.033
+     ],
+     [
+      -114.064,
+      51.0331
+     ]
+    ]
+   },
+   {
+    "kind": "grounds",
+    "name": "Stampede Park",
+    "ring": [
+     [
+      -114.0572,
+      51.0405
+     ],
+     [
+      -114.0502,
+      51.0405
+     ],
+     [
+      -114.0482,
+      51.0378
+     ],
+     [
+      -114.0488,
+      51.034
+     ],
+     [
+      -114.053,
+      51.0326
+     ],
+     [
+      -114.0572,
+      51.0328
+     ]
+    ]
+   }
+  ],
+  "lines": [
+   {
+    "kind": "river",
+    "name": "Bow River",
+    "widthM": 110,
+    "points": [
+     [
+      -114.14,
+      51.0598
+     ],
+     [
+      -114.125,
+      51.059
+     ],
+     [
+      -114.112,
+      51.0575
+     ],
+     [
+      -114.1,
+      51.0563
+     ],
+     [
+      -114.09,
+      51.0557
+     ],
+     [
+      -114.08,
+      51.0552
+     ],
+     [
+      -114.07,
+      51.0549
+     ],
+     [
+      -114.062,
+      51.0548
+     ],
+     [
+      -114.055,
+      51.0541
+     ],
+     [
+      -114.049,
+      51.0519
+     ],
+     [
+      -114.045,
+      51.0491
+     ],
+     [
+      -114.041,
+      51.0469
+     ],
+     [
+      -114.034,
+      51.0463
+     ],
+     [
+      -114.028,
+      51.0459
+     ],
+     [
+      -114.024,
+      51.0442
+     ],
+     [
+      -114.022,
+      51.0402
+     ],
+     [
+      -114.021,
+      51.035
+     ],
+     [
+      -114.019,
+      51.029
+     ],
+     [
+      -114.016,
+      51.022
+     ]
+    ]
+   },
+   {
+    "kind": "river",
+    "name": "Elbow River",
+    "widthM": 45,
+    "points": [
+     [
+      -114.1,
+      51.02
+     ],
+     [
+      -114.094,
+      51.0218
+     ],
+     [
+      -114.088,
+      51.0236
+     ],
+     [
+      -114.082,
+      51.0258
+     ],
+     [
+      -114.077,
+      51.0284
+     ],
+     [
+      -114.073,
+      51.0304
+     ],
+     [
+      -114.069,
+      51.0317
+     ],
+     [
+      -114.064,
+      51.0324
+     ],
+     [
+      -114.059,
+      51.0318
+     ],
+     [
+      -114.054,
+      51.0319
+     ],
+     [
+      -114.05,
+      51.0334
+     ],
+     [
+      -114.048,
+      51.0358
+     ],
+     [
+      -114.047,
+      51.039
+     ],
+     [
+      -114.0462,
+      51.042
+     ],
+     [
+      -114.0453,
+      51.0446
+     ],
+     [
+      -114.0442,
+      51.0466
+     ]
+    ]
+   },
+   {
+    "kind": "rail",
+    "name": "CPR main line",
+    "points": [
+     [
+      -114.14,
+      51.0396
+     ],
+     [
+      -114.125,
+      51.041
+     ],
+     [
+      -114.11,
+      51.0428
+     ],
+     [
+      -114.1,
+      51.0437
+     ],
+     [
+      -114.092,
+      51.0441
+     ],
+     [
+      -114.06,
+      51.0441
+     ],
+     [
+      -114.053,
+      51.0438
+     ],
+     [
+      -114.046,
+      51.0427
+     ],
+     [
+      -114.039,
+      51.0403
+     ],
+     [
+      -114.033,
+      51.0368
+     ],
+     [
+      -114.028,
+      51.0322
+     ],
+     [
+      -114.024,
+      51.026
+     ]
+    ]
+   },
+   {
+    "kind": "highway",
+    "name": "Crowchild Trail",
+    "ref": "",
+    "points": [
+     [
+      -114.108,
+      51.068
+     ],
+     [
+      -114.111,
+      51.061
+     ],
+     [
+      -114.114,
+      51.056
+     ],
+     [
+      -114.1155,
+      51.049
+     ],
+     [
+      -114.116,
+      51.04
+     ],
+     [
+      -114.116,
+      51.03
+     ],
+     [
+      -114.1175,
+      51.02
+     ]
+    ]
+   },
+   {
+    "kind": "highway",
+    "name": "Deerfoot Trail",
+    "ref": "2",
+    "points": [
+     [
+      -114.033,
+      51.075
+     ],
+     [
+      -114.03,
+      51.062
+     ],
+     [
+      -114.0262,
+      51.0525
+     ],
+     [
+      -114.0205,
+      51.0465
+     ],
+     [
+      -114.017,
+      51.04
+     ],
+     [
+      -114.015,
+      51.03
+     ],
+     [
+      -114.012,
+      51.018
+     ]
+    ]
+   },
+   {
+    "kind": "highway",
+    "name": "Macleod Trail SE",
+    "ref": "2A",
+    "points": [
+     [
+      -114.0585,
+      51.03775
+     ],
+     [
+      -114.0585,
+      51.033
+     ],
+     [
+      -114.06,
+      51.027
+     ],
+     [
+      -114.062,
+      51.018
+     ]
+    ]
+   },
+   {
+    "kind": "arterial",
+    "name": "Memorial Drive",
+    "points": [
+     [
+      -114.12,
+      51.0607
+     ],
+     [
+      -114.1,
+      51.0584
+     ],
+     [
+      -114.088,
+      51.0577
+     ],
+     [
+      -114.075,
+      51.0571
+     ],
+     [
+      -114.062,
+      51.0567
+     ],
+     [
+      -114.054,
+      51.0561
+     ],
+     [
+      -114.047,
+      51.0545
+     ],
+     [
+      -114.04,
+      51.0527
+     ],
+     [
+      -114.03,
+      51.0512
+     ]
+    ]
+   },
+   {
+    "kind": "arterial",
+    "name": "Bow Trail",
+    "points": [
+     [
+      -114.08722,
+      51.045
+     ],
+     [
+      -114.096,
+      51.0457
+     ],
+     [
+      -114.105,
+      51.0467
+     ],
+     [
+      -114.118,
+      51.0471
+     ],
+     [
+      -114.135,
+      51.0466
+     ]
+    ]
+   },
+   {
+    "kind": "arterial",
+    "name": "Centre Street",
+    "points": [
+     [
+      -114.0628,
+      51.045
+     ],
+     [
+      -114.0628,
+      51.0548
+     ],
+     [
+      -114.0628,
+      51.064
+     ]
+    ]
+   },
+   {
+    "kind": "arterial",
+    "name": "17 Avenue SE",
+    "points": [
+     [
+      -114.0585,
+      51.03775
+     ],
+     [
+      -114.05,
+      51.03775
+     ],
+     [
+      -114.038,
+      51.0379
+     ],
+     [
+      -114.025,
+      51.038
+     ]
+    ]
+   },
+   {
+    "kind": "arterial",
+    "name": "9 Avenue SE",
+    "points": [
+     [
+      -114.05392,
+      51.045
+     ],
+     [
+      -114.048,
+      51.0445
+     ],
+     [
+      -114.04,
+      51.0418
+     ],
+     [
+      -114.033,
+      51.0405
+     ]
+    ]
+   }
+  ],
+  "labels": [
+   {
+    "kind": "neighbourhood",
+    "text": "DOWNTOWN",
+    "lon": -114.0725,
+    "lat": 51.0484
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "EAU CLAIRE",
+    "lon": -114.0735,
+    "lat": 51.0525
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "MISSION",
+    "lon": -114.069,
+    "lat": 51.0345
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "CLIFF BUNGALOW",
+    "lon": -114.08,
+    "lat": 51.0313
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "SUNALTA",
+    "lon": -114.106,
+    "lat": 51.0418
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "VICTORIA PARK",
+    "lon": -114.054,
+    "lat": 51.0418
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "EAST VILLAGE",
+    "lon": -114.051,
+    "lat": 51.0478
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "INGLEWOOD",
+    "lon": -114.033,
+    "lat": 51.0385
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "HILLHURST",
+    "lon": -114.092,
+    "lat": 51.06
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "BRIDGELAND",
+    "lon": -114.042,
+    "lat": 51.056
+   },
+   {
+    "kind": "neighbourhood",
+    "text": "ELBOW PARK",
+    "lon": -114.09,
+    "lat": 51.021
+   },
+   {
+    "kind": "landmark",
+    "text": "Calgary Tower",
+    "lon": -114.0631,
+    "lat": 51.0445
+   },
+   {
+    "kind": "landmark",
+    "text": "Scotiabank Saddledome",
+    "lon": -114.0519,
+    "lat": 51.0374
+   },
+   {
+    "kind": "landmark",
+    "text": "Central Memorial Park",
+    "lon": -114.0695,
+    "lat": 51.0411
+   },
+   {
+    "kind": "landmark",
+    "text": "Prince's Island Park",
+    "lon": -114.073,
+    "lat": 51.0552
+   },
+   {
+    "kind": "landmark",
+    "text": "Fort Calgary",
+    "lon": -114.047,
+    "lat": 51.0457
+   },
+   {
+    "kind": "landmark",
+    "text": "Calgary Zoo",
+    "lon": -114.029,
+    "lat": 51.046
+   },
+   {
+    "kind": "landmark",
+    "text": "City Hall",
+    "lon": -114.0577,
+    "lat": 51.0457
+   },
+   {
+    "kind": "water",
+    "text": "Bow River",
+    "lon": -114.096,
+    "lat": 51.056
+   },
+   {
+    "kind": "water",
+    "text": "Elbow River",
+    "lon": -114.079,
+    "lat": 51.0272
+   }
+  ]
+ }
 }
