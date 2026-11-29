@@ -6,54 +6,59 @@ import java.awt.BasicStroke;
 import java.awt.Color;
 import java.awt.Font;
 import java.awt.FontMetrics;
+import java.awt.GradientPaint;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
-import java.awt.geom.Path2D;
 import java.awt.geom.RoundRectangle2D;
+import java.awt.image.BufferedImage;
 
 /**
- * Vector avatars for the five agent types, drawn with Java2D so they stay sharp at any size and
- * need no image assets. Identity is carried by the pictogram and the name label, never by the
- * tint alone.
+ * Agent avatars in the style of app icons: a rounded square with a soft gradient in the agent
+ * type's colour and a white line glyph from {@link Icons}. A small dot at the lower right shows
+ * the activity (green working, grey idle, red ✕ failed) and Plows carry their number at the upper
+ * right. Identity is carried by the glyph and the name label, never by the colour alone.
  *
  * <ul>
- *   <li>Orchestrator: a hub coordinating four satellites</li>
- *   <li>Route Planner: a map pin over a dashed route</li>
- *   <li>Hazard Monitor: a radar sweep</li>
- *   <li>Weather: a cloud with a snowflake</li>
- *   <li>Plow: a truck with a plow blade (and its number)</li>
- *   <li>Operator: a person with a headset (the human at the GUI)</li>
+ *   <li>Orchestrator: a hub with four satellites (indigo)</li>
+ *   <li>Route Planner: a map pin (violet)</li>
+ *   <li>Hazard Monitor: a radar (amber)</li>
+ *   <li>Weather: a snow cloud (sky blue)</li>
+ *   <li>Plow: a snowplow truck (slate)</li>
+ *   <li>Operator: a headset — you (emerald)</li>
  * </ul>
  */
 public final class AgentAvatar {
 
     /** Agent type, derived from the local name. */
     public enum Kind {
-        ORCHESTRATOR("Orchestrator", 0x2f6fd0, 0xdbe8fb, 0x1d3a66),
-        PLANNER("Route Planner", 0x7a4fd6, 0xe9e1fb, 0x3b2a6b),
-        MONITOR("Hazard Monitor", 0xd9822b, 0xfbe9d6, 0x6b3d12),
-        WEATHER("Weather", 0x1f9fb5, 0xd7f1f5, 0x0f4f5a),
-        PLOW("Plow", 0x3d4752, 0xe3e6ea, 0x2a3138),
-        OPERATOR("Operator (you)", 0x2c8a5a, 0xdcf1e5, 0x173f2b);
+        ORCHESTRATOR("Orchestrator", Icons.Glyph.HUB, 0x4f46e5, 0x6d73f5),
+        PLANNER("Route Planner", Icons.Glyph.PIN, 0x8b3fe0, 0xa868f0),
+        MONITOR("Hazard Monitor", Icons.Glyph.RADAR, 0xd97706, 0xf2a13a),
+        WEATHER("Weather", Icons.Glyph.CLOUD_SNOW, 0x0284c7, 0x38b2ea),
+        PLOW("Plow", Icons.Glyph.PLOW, 0x334155, 0x5b6b82),
+        OPERATOR("Operator (you)", Icons.Glyph.HEADSET, 0x059669, 0x2fc08f);
 
         final String label;
-        final Color glyph;
-        final Color tintLight;
-        final Color tintDark;
+        final Icons.Glyph glyph;
+        final Color base;
+        final Color light;
 
-        Kind(String label, int glyph, int tintLight, int tintDark) {
+        Kind(String label, Icons.Glyph glyph, int base, int light) {
             this.label = label;
-            this.glyph = new Color(glyph);
-            this.tintLight = new Color(tintLight);
-            this.tintDark = new Color(tintDark);
+            this.glyph = glyph;
+            this.base = new Color(base);
+            this.light = new Color(light);
         }
 
         public String label() {
             return label;
+        }
+
+        /** The type's colour (for accents that go with the avatar). */
+        public Color color() {
+            return base;
         }
 
         public static Kind of(String agentLocalName) {
@@ -70,7 +75,7 @@ public final class AgentAvatar {
         }
     }
 
-    /** Coarse activity used for the status ring. */
+    /** Coarse activity used for the status dot. */
     public enum Activity { ACTIVE, IDLE, FAILED }
 
     private AgentAvatar() {
@@ -103,13 +108,26 @@ public final class AgentAvatar {
 
     /** Plow number from "plow-3", or null for other agents. */
     public static String badge(String agentLocalName) {
-        return agentLocalName.startsWith(SnowVocabulary.PLOW_PREFIX)
-                ? agentLocalName.substring(SnowVocabulary.PLOW_PREFIX.length()) : null;
+        if (!agentLocalName.startsWith(SnowVocabulary.PLOW_PREFIX)
+                || agentLocalName.length() == SnowVocabulary.PLOW_PREFIX.length()) {
+            return null; // "plow-" alone: a generic plow (legends) has no number
+        }
+        return agentLocalName.substring(SnowVocabulary.PLOW_PREFIX.length());
+    }
+
+    /** Colour of the activity dot. */
+    static Color activityColor(Activity a) {
+        Theme.Palette p = Theme.p();
+        return switch (a) {
+            case ACTIVE -> p.good();
+            case FAILED -> p.critical();
+            case IDLE -> p.axis();
+        };
     }
 
     /**
-     * Paints the avatar centred at (cx, cy) with diameter {@code d}: tinted disc, pictogram,
-     * status ring (blue active, grey idle, red failed with a ✕ badge) and an optional number badge.
+     * Paints the avatar centred at (cx, cy) with size {@code d}: rounded gradient square, white
+     * glyph, activity dot and an optional number badge.
      *
      * @param pulse 0..1 extra glow while the agent is sending or receiving
      */
@@ -118,184 +136,93 @@ public final class AgentAvatar {
         Graphics2D g = (Graphics2D) g0.create();
         g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
         g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
+        g.setRenderingHint(RenderingHints.KEY_TEXT_ANTIALIASING, RenderingHints.VALUE_TEXT_ANTIALIAS_ON);
         Theme.Palette p = Theme.p();
         Kind kind = Kind.of(agent);
         double r = d / 2;
+        double arc = d * 0.46;
 
-        Color ring = switch (activity) {
-            case ACTIVE -> p.ask();
-            case FAILED -> p.critical();
-            case IDLE -> p.axis();
-        };
         if (pulse > 0) {
-            double gr = r + 4 + 6 * pulse;
-            g.setColor(Theme.alpha(ring, 0.35 * pulse));
-            g.fill(new Ellipse2D.Double(cx - gr, cy - gr, 2 * gr, 2 * gr));
+            double gr = r + 3 + 6 * pulse;
+            g.setColor(Theme.alpha(kind.light, 0.30 * pulse));
+            g.fill(new RoundRectangle2D.Double(cx - gr, cy - gr, 2 * gr, 2 * gr, arc + 10, arc + 10));
         }
-        // ring
-        double ringW = Math.max(2.0, d / 18);
-        g.setColor(ring);
-        g.fill(new Ellipse2D.Double(cx - r, cy - r, d, d));
-        // tinted disc
-        double ir = r - ringW - 1;
-        g.setColor(p.dark() ? kind.tintDark : kind.tintLight);
-        g.fill(new Ellipse2D.Double(cx - ir, cy - ir, 2 * ir, 2 * ir));
+        // soft shadow, then a surface rim so the avatar stands out on maps and cards
+        g.setColor(Theme.alpha(Color.BLACK, p.dark() ? 0.35 : 0.12));
+        g.fill(new RoundRectangle2D.Double(cx - r, cy - r + Math.max(1, d / 24), d, d, arc, arc));
+        double rim = Math.max(1.2, d / 26);
+        g.setColor(p.surface());
+        g.fill(new RoundRectangle2D.Double(cx - r - rim, cy - r - rim, d + 2 * rim, d + 2 * rim, arc + rim, arc + rim));
+        Color top = activity == Activity.FAILED ? Theme.mix(kind.light, new Color(0x9aa3ad), 0.55) : kind.light;
+        Color bottom = activity == Activity.FAILED ? Theme.mix(kind.base, new Color(0x6b7280), 0.55) : kind.base;
+        g.setPaint(new GradientPaint((float) cx, (float) (cy - r), top, (float) cx, (float) (cy + r), bottom));
+        RoundRectangle2D body = new RoundRectangle2D.Double(cx - r, cy - r, d, d, arc, arc);
+        g.fill(body);
+        // a faint highlight on the upper edge
+        g.setColor(new Color(255, 255, 255, 40));
+        g.setStroke(new BasicStroke((float) Math.max(1, d / 30)));
+        g.draw(new RoundRectangle2D.Double(cx - r + 0.5, cy - r + 0.5, d - 1, d - 1, arc, arc));
 
-        // pictogram in a unit box scaled to the inner disc
-        AffineTransform keep = g.getTransform();
-        double s = ir * 1.25;
-        g.translate(cx - s / 2, cy - s / 2);
-        g.scale(s / 100.0, s / 100.0);
-        Color ink = p.dark() ? Theme.mix(kind.glyph, Color.WHITE, 0.45) : kind.glyph;
-        switch (kind) {
-            case ORCHESTRATOR -> hub(g, ink);
-            case PLANNER -> pin(g, ink);
-            case MONITOR -> radar(g, ink);
-            case WEATHER -> snowCloud(g, ink);
-            case PLOW -> plowTruck(g, ink);
-            case OPERATOR -> person(g, ink);
+        double gs = d * 0.58;
+        Icons.paint(g, kind.glyph, cx - gs / 2, cy - gs / 2, gs, Color.WHITE, d >= 28 ? 1.9 : 2.3);
+
+        // activity dot (lower right)
+        double dot = Math.max(7, d * 0.28);
+        double dx = cx + r - dot * 0.55;
+        double dy = cy + r - dot * 0.55;
+        g.setColor(p.surface());
+        g.fill(new Ellipse2D.Double(dx - dot / 2 - 2, dy - dot / 2 - 2, dot + 4, dot + 4));
+        g.setColor(activityColor(activity));
+        g.fill(new Ellipse2D.Double(dx - dot / 2, dy - dot / 2, dot, dot));
+        if (activity == Activity.FAILED && dot >= 9) {
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke((float) Math.max(1.3, dot / 7), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            double k = dot * 0.2;
+            g.draw(new Line2D.Double(dx - k, dy - k, dx + k, dy + k));
+            g.draw(new Line2D.Double(dx - k, dy + k, dx + k, dy - k));
         }
-        g.setTransform(keep);
 
         String number = badge(agent);
-        if (number != null && d >= 22) {
-            badge(g, number, cx + r * 0.68, cy - r * 0.68, Math.max(14, d * 0.34), p.ink(), p.surface());
-        }
-        if (activity == Activity.FAILED) {
-            badge(g, "✕", cx + r * 0.68, cy + r * 0.68, Math.max(14, d * 0.34), p.critical(), Color.WHITE);
+        if (number != null && d >= 18) {
+            g.setFont(Theme.font(Font.BOLD, (float) Math.max(9, d * 0.3)));
+            FontMetrics fm = g.getFontMetrics();
+            double bh = Math.max(13, d * 0.4);
+            double bw = Math.max(bh, fm.stringWidth(number) + bh * 0.55);
+            double bx = cx + r - bw * 0.6;
+            double by = cy - r - bh * 0.4;
+            g.setColor(p.surface());
+            g.fill(new RoundRectangle2D.Double(bx - 2, by - 2, bw + 4, bh + 4, bh + 4, bh + 4));
+            g.setColor(p.ink());
+            g.fill(new RoundRectangle2D.Double(bx, by, bw, bh, bh, bh));
+            g.setColor(p.surface());
+            g.drawString(number, (float) (bx + (bw - fm.stringWidth(number)) / 2.0),
+                    (float) (by + bh / 2 + fm.getAscent() * 0.36));
         }
         g.dispose();
     }
 
-    private static void badge(Graphics2D g, String text, double cx, double cy, double d, Color fill, Color fg) {
-        Theme.Palette p = Theme.p();
-        g.setColor(p.surface());
-        g.fill(new Ellipse2D.Double(cx - d / 2 - 1.5, cy - d / 2 - 1.5, d + 3, d + 3));
-        g.setColor(fill);
-        g.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
-        g.setColor(fg);
-        g.setFont(Theme.font(Font.BOLD, (float) (d * 0.62)));
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString(text, (float) (cx - fm.stringWidth(text) / 2.0), (float) (cy + fm.getAscent() * 0.36));
+    /** The application mark: a snowflake on a blue gradient tile (window icon and title bar). */
+    static void paintAppMark(Graphics2D g0, double x, double y, double d) {
+        Graphics2D g = (Graphics2D) g0.create();
+        g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
+        g.setPaint(new GradientPaint((float) x, (float) y, new Color(0x60a5fa), (float) (x + d), (float) (y + d),
+                new Color(0x1d4ed8)));
+        g.fill(new RoundRectangle2D.Double(x, y, d, d, d * 0.46, d * 0.46));
+        double gs = d * 0.62;
+        Icons.paint(g, Icons.Glyph.SNOW, x + (d - gs) / 2, y + (d - gs) / 2, gs, Color.WHITE, 2.1);
+        g.dispose();
     }
 
-    // ---- pictograms on a 100 x 100 box -------------------------------------------------------
-
-    private static BasicStroke stroke(double w) {
-        return new BasicStroke((float) w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND);
-    }
-
-    private static void hub(Graphics2D g, Color c) {
-        g.setColor(c);
-        g.setStroke(stroke(6));
-        double[][] sat = {{20, 22}, {80, 22}, {20, 78}, {80, 78}};
-        for (double[] s : sat) {
-            g.draw(new Line2D.Double(50, 50, s[0], s[1]));
+    /** Window icons at the usual sizes. */
+    static java.util.List<java.awt.Image> appIcons() {
+        java.util.List<java.awt.Image> list = new java.util.ArrayList<>();
+        for (int s : new int[]{16, 24, 32, 48, 64, 128}) {
+            BufferedImage img = new BufferedImage(s, s, BufferedImage.TYPE_INT_ARGB);
+            Graphics2D g = img.createGraphics();
+            paintAppMark(g, 0, 0, s);
+            g.dispose();
+            list.add(img);
         }
-        for (double[] s : sat) {
-            g.fill(new Ellipse2D.Double(s[0] - 10, s[1] - 10, 20, 20));
-        }
-        g.fill(new Ellipse2D.Double(32, 32, 36, 36));
-        g.setColor(Theme.p().dark() ? Kind.ORCHESTRATOR.tintDark : Kind.ORCHESTRATOR.tintLight);
-        g.fill(new Ellipse2D.Double(42, 42, 16, 16));
-    }
-
-    private static void pin(Graphics2D g, Color c) {
-        g.setColor(c);
-        g.setStroke(new BasicStroke(5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]{2, 10}, 0));
-        Path2D route = new Path2D.Double();
-        route.moveTo(12, 88);
-        route.curveTo(30, 70, 40, 92, 58, 80);
-        g.draw(route);
-        Path2D pin = new Path2D.Double();
-        pin.moveTo(62, 86);
-        pin.curveTo(50, 64, 40, 54, 40, 38);
-        pin.curveTo(40, 22, 50, 12, 62, 12);
-        pin.curveTo(74, 12, 84, 22, 84, 38);
-        pin.curveTo(84, 54, 74, 64, 62, 86);
-        pin.closePath();
-        g.fill(pin);
-        g.setColor(Theme.p().dark() ? Kind.PLANNER.tintDark : Kind.PLANNER.tintLight);
-        g.fill(new Ellipse2D.Double(53, 29, 18, 18));
-    }
-
-    private static void radar(Graphics2D g, Color c) {
-        g.setColor(c);
-        g.setStroke(stroke(5));
-        g.draw(new Ellipse2D.Double(12, 12, 76, 76));
-        g.draw(new Ellipse2D.Double(30, 30, 40, 40));
-        g.setColor(Theme.alpha(c, 0.35));
-        g.fill(new Arc2D.Double(12, 12, 76, 76, 20, 70, Arc2D.PIE));
-        g.setColor(c);
-        g.setStroke(stroke(6));
-        g.draw(new Line2D.Double(50, 50, 50 + 38 * Math.cos(Math.toRadians(20)), 50 - 38 * Math.sin(Math.toRadians(20))));
-        g.fill(new Ellipse2D.Double(44, 44, 12, 12));
-        g.fill(new Ellipse2D.Double(64, 26, 10, 10)); // a contact
-    }
-
-    private static void snowCloud(Graphics2D g, Color c) {
-        g.setColor(c);
-        Path2D cloud = new Path2D.Double();
-        cloud.moveTo(22, 58);
-        cloud.curveTo(8, 58, 8, 36, 24, 36);
-        cloud.curveTo(26, 20, 48, 14, 58, 28);
-        cloud.curveTo(72, 20, 90, 30, 84, 46);
-        cloud.curveTo(96, 50, 92, 58, 80, 58);
-        cloud.closePath();
-        g.fill(cloud);
-        g.setStroke(stroke(4.5));
-        double cx = 50;
-        double cy = 77;
-        for (int i = 0; i < 3; i++) {
-            double a = Math.toRadians(90 + i * 60);
-            double dx = 14 * Math.cos(a);
-            double dy = 14 * Math.sin(a);
-            g.draw(new Line2D.Double(cx - dx, cy - dy, cx + dx, cy + dy));
-        }
-    }
-
-    private static void plowTruck(Graphics2D g, Color c) {
-        g.setColor(c);
-        // body and cab
-        g.fill(new RoundRectangle2D.Double(30, 40, 52, 28, 8, 8));
-        g.fill(new RoundRectangle2D.Double(58, 24, 26, 22, 8, 8));
-        g.setColor(Theme.p().dark() ? Kind.PLOW.tintDark : Kind.PLOW.tintLight);
-        g.fill(new RoundRectangle2D.Double(64, 29, 14, 10, 4, 4)); // window
-        g.setColor(c);
-        // blade
-        Path2D blade = new Path2D.Double();
-        blade.moveTo(6, 38);
-        blade.lineTo(22, 44);
-        blade.lineTo(22, 74);
-        blade.lineTo(4, 80);
-        blade.closePath();
-        g.fill(blade);
-        g.setStroke(stroke(5));
-        g.draw(new Line2D.Double(22, 58, 32, 58));
-        // wheels
-        g.fill(new Ellipse2D.Double(36, 62, 18, 18));
-        g.fill(new Ellipse2D.Double(64, 62, 18, 18));
-        g.setColor(Theme.p().dark() ? Kind.PLOW.tintDark : Kind.PLOW.tintLight);
-        g.fill(new Ellipse2D.Double(42, 68, 6, 6));
-        g.fill(new Ellipse2D.Double(70, 68, 6, 6));
-        // warning light
-        g.setColor(new Color(0xfbb315));
-        g.fill(new RoundRectangle2D.Double(66, 16, 10, 8, 4, 4));
-    }
-
-    private static void person(Graphics2D g, Color c) {
-        g.setColor(c);
-        g.fill(new Ellipse2D.Double(34, 14, 32, 32)); // head
-        Path2D body = new Path2D.Double();
-        body.moveTo(16, 90);
-        body.curveTo(16, 62, 30, 52, 50, 52);
-        body.curveTo(70, 52, 84, 62, 84, 90);
-        body.closePath();
-        g.fill(body);
-        g.setStroke(stroke(5));
-        g.draw(new Arc2D.Double(28, 8, 44, 40, 0, 180, Arc2D.OPEN)); // headset band
-        g.fill(new RoundRectangle2D.Double(23, 24, 10, 16, 5, 5));
-        g.fill(new RoundRectangle2D.Double(67, 24, 10, 16, 5, 5));
-        g.draw(new Line2D.Double(72, 40, 62, 46)); // microphone
+        return list;
     }
 }

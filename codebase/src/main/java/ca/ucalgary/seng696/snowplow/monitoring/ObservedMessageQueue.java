@@ -26,7 +26,13 @@ public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mail
     private final String owner;
     private final ActivityBus bus;
     private final Quiescence quiet;
-    private final java.util.IdentityHashMap<ACLMessage, Long> arrival = new java.util.IdentityHashMap<>();
+    /** Per waiting message: {arrival nanos, nanos of the first receive() scan that passed it over (0 = none)}. */
+    private final java.util.IdentityHashMap<ACLMessage, long[]> arrival = new java.util.IdentityHashMap<>();
+
+    /** A message no behaviour has looked at yet is pending work, but at most this long. */
+    private static final long MAX_UNSEEN_NANOS = 10_000_000_000L;
+    /** After the first behaviour passed a message over, the others get this long to take it. */
+    private static final long SCAN_GRACE_NANOS = 150_000_000L;
     private int maxSize;
 
     public ObservedMessageQueue(String owner, ActivityBus bus, Quiescence quiet) {
@@ -38,12 +44,21 @@ public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mail
         }
     }
 
-    /** Barrier view: JADE locks the queue object for every access, so this does too. */
+    /**
+     * Barrier view: JADE locks the queue object for every access, so this does too. A message is
+     * still pending while it is younger than {@code staleNanos}, or while the agent's behaviours
+     * have not looked at it yet (its thread may be starved under load) plus a short grace after
+     * the first look; a message nobody takes is never pending for more than 10 s.
+     */
     @Override
     public synchronized boolean hasFreshMessage(long staleNanos) {
         long now = System.nanoTime();
-        for (Long t : arrival.values()) {
-            if (now - t < staleNanos) {
+        for (long[] t : arrival.values()) {
+            long age = now - t[0];
+            if (age < staleNanos) {
+                return true;
+            }
+            if (age < MAX_UNSEEN_NANOS && (t[1] == 0 || now - t[1] < SCAN_GRACE_NANOS)) {
                 return true;
             }
         }
@@ -54,11 +69,19 @@ public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mail
         arrival.remove(m);
     }
 
+    /** A behaviour scanned the queue and did not want this message. */
+    private void passedOver(ACLMessage m) {
+        long[] t = arrival.get(m);
+        if (t != null && t[1] == 0) {
+            t[1] = System.nanoTime();
+        }
+    }
+
     @Override
     public void addFirst(ACLMessage msg) {
         // Used by Agent.putBack(): not a new delivery, so not reported again.
         list.addFirst(msg);
-        arrival.putIfAbsent(msg, 0L);
+        arrival.putIfAbsent(msg, new long[]{0L, 1L}); // deliberately put back: not pending
     }
 
     @Override
@@ -68,7 +91,7 @@ public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mail
             bus.error(owner, "mailbox full; oldest message discarded");
         }
         list.addLast(msg);
-        arrival.put(msg, System.nanoTime());
+        arrival.put(msg, new long[]{System.nanoTime(), 0L});
         report(msg);
         if (quiet != null) {
             quiet.delivered();
@@ -125,6 +148,7 @@ public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mail
                 consumed(msg);
                 return msg;
             }
+            passedOver(msg);
         }
         return null;
     }
@@ -144,6 +168,8 @@ public final class ObservedMessageQueue implements MessageQueue, Quiescence.Mail
                 if (result.size() == max) {
                     break;
                 }
+            } else {
+                passedOver(msg);
             }
         }
         return result;

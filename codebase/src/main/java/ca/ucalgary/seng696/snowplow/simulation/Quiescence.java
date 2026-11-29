@@ -15,8 +15,10 @@ import java.util.function.Supplier;
  *
  * <p>Agents mark work that continues after their behaviour returns (a plan being computed, an
  * auction collecting bids, a review awaiting its reply, a Plow with unspent movement) with
- * {@link #busy(String, boolean)}. A message that stays unconsumed longer than
- * {@link #STALE_NANOS} (no behaviour wants it) does not hold the clock.</p>
+ * {@link #busy(String, boolean)}. Every agent thread must be parked (no behaviour running). A
+ * delivered message holds the clock until the receiving agent's
+ * behaviours have looked at it (so a starved agent thread cannot be overtaken by the next
+ * phase); one that stays unconsumed after that (no behaviour wants it) does not.</p>
  */
 public final class Quiescence {
 
@@ -35,6 +37,26 @@ public final class Quiescence {
     private final AtomicLong acks = new AtomicLong();
     private final Set<Mailbox> mailboxes = ConcurrentHashMap.newKeySet();
     private final Map<String, Integer> busy = new ConcurrentHashMap<>();
+    private final Map<String, Thread> agentThreads = new ConcurrentHashMap<>();
+
+    /**
+     * Registers an agent's own thread. The barrier also waits until every agent thread is parked
+     * (all its behaviours blocked): a thread that is runnable may still be handling a message it
+     * has already taken from its mailbox.
+     */
+    public void registerThread(String agent, Thread t) {
+        agentThreads.put(agent, t);
+    }
+
+    private boolean threadsParked() {
+        for (Thread t : agentThreads.values()) {
+            Thread.State s = t.getState();
+            if (s == Thread.State.RUNNABLE || s == Thread.State.BLOCKED) {
+                return false;
+            }
+        }
+        return true;
+    }
 
     public void register(Mailbox m) {
         mailboxes.add(m);
@@ -84,7 +106,7 @@ public final class Quiescence {
             }
             long d = deliveries.get();
             boolean quiet = acks.get() >= expectedAcks && busy.isEmpty()
-                    && mailboxes.stream().noneMatch(m -> m.hasFreshMessage(STALE_NANOS));
+                    && mailboxes.stream().noneMatch(m -> m.hasFreshMessage(STALE_NANOS)) && threadsParked();
             if (quiet && d == last) {
                 if (++stable >= STABLE_CHECKS) {
                     return true;

@@ -32,6 +32,8 @@ public final class RunContext {
     private final Quiescence quiet;
     private final RunStats stats = new RunStats();
     private final OperatorConsole operator;
+    private final ca.ucalgary.seng696.snowplow.monitoring.AgentProperties properties =
+            new ca.ucalgary.seng696.snowplow.monitoring.AgentProperties();
     private final List<Long> addedPlows = new java.util.concurrent.CopyOnWriteArrayList<>();
 
     private final Set<String> registered = ConcurrentHashMap.newKeySet();
@@ -64,6 +66,9 @@ public final class RunContext {
 
     /** Operator directives (GUI or script) waiting for, or delivered by, the Operator agent. */
     public OperatorConsole operator() { return operator; }
+
+    /** What every agent publishes about its own parameters and state (read by the GUI). */
+    public ca.ucalgary.seng696.snowplow.monitoring.AgentProperties properties() { return properties; }
 
     /** All application agents of this run, in display order. */
     public List<String> agentNames() {

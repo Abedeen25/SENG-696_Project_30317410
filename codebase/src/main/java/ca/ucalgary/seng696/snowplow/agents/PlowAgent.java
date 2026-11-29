@@ -507,6 +507,11 @@ public class PlowAgent extends SnowAgent implements PackageBidResponder.Bidder, 
     // ---- visible state ------------------------------------------------------------------------
 
     private void changed() {
+        FleetConfig fc = ctx.inputs().fleet();
+        property("Speed", String.format(java.util.Locale.ROOT, "×%.2f (%.0f km/h driving, %.0f km/h plowing)",
+                machine.speedFactor(), fc.travelSpeedMps() * machine.speedFactor() * 3.6,
+                fc.serviceSpeedMps() * machine.speedFactor() * 3.6));
+        property("Standby", standby ? "on: refuses new packages" : "off: bids on packages");
         double q = ctx.inputs().fleet().capacityKg();
         Long edge = machine.edgeId();
         Long node = machine.nodeId();

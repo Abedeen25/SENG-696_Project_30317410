@@ -86,6 +86,7 @@ public abstract class SnowAgent extends Agent {
         getContentManager().registerLanguage(codec, FIPANames.ContentLanguage.FIPA_SL);
         getContentManager().registerOntology(SnowOntology.getInstance());
         setEnabledO2ACommunication(true, 0);
+        ctx.quiet().registerThread(getLocalName(), Thread.currentThread()); // setup runs on the agent's thread
         addBehaviour(new TickDispatcher(this, this::onTick, () -> ctx.quiet().ack()));
         addBehaviour(new DirectiveReceiver(this, this::directive));
         onSetup();
@@ -130,6 +131,11 @@ public abstract class SnowAgent extends Agent {
             lastState = text;
             ctx.bus().state(getLocalName(), text);
         }
+    }
+
+    /** Publishes one of this agent's properties (parameters or state figures) for the GUI. */
+    protected void property(String label, Object value) {
+        ctx.properties().set(getLocalName(), label, value);
     }
 
     /** Marks work that continues after the current behaviour returns, so the clock waits for it. */

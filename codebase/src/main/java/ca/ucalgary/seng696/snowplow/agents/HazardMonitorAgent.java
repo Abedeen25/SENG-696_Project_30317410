@@ -288,5 +288,9 @@ public class HazardMonitorAgent extends SnowAgent {
         int total = register.all().size();
         state(total == 0 ? "Watching · no hazards"
                 : String.format("Watching · %d hazard(s): %d under review, %d verified", total, open, verified));
+        property("Trust: official feed", String.format(java.util.Locale.ROOT, "%.2f", register.weightOfficial()));
+        property("Trust: plow sensors", String.format(java.util.Locale.ROOT, "%.2f", register.weightPlow()));
+        property("Clustering window", ctx.config().getInt("hazard.aggregationWindowTicks") + " ticks");
+        property("Hazards", total == 0 ? "none" : total + " (" + open + " under review, " + verified + " verified)");
     }
 }

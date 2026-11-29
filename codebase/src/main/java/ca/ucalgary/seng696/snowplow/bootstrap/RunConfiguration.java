@@ -64,6 +64,7 @@ public final class RunConfiguration {
                 case "--out" -> cfg.set("output.dir", need(args, ++i, a));
                 case "--snapshot" -> cfg.set("ui.snapshot", need(args, ++i, a));
                 case "--dark" -> cfg.set("ui.theme", "dark");
+                case "--inspect" -> cfg.set("ui.inspect", need(args, ++i, a));
                 case "--ticks" -> cfg.maxTicks = Integer.parseInt(need(args, ++i, a));
                 case "--set" -> {
                     String kv = need(args, ++i, a);
@@ -97,13 +98,14 @@ public final class RunConfiguration {
                   --operator FILE       operator script: directives to replay (e.g. a run's
                                         output/<runId>/operator-script.json)
                   --ticks N             stop after N ticks (default: scenario horizon)
-                  --tick-ms N           wall-clock milliseconds per tick
+                  --tick-ms N           wall-clock milliseconds per tick (default 1000; 0 = full speed)
                   --rma                 also open the JADE RMA GUI
                   --sniffer             also open the JADE Sniffer on all application agents
                   --port N              JADE main-container port (default 1099)
                   --out DIR             output directory (default output)
                   --snapshot FILE.png   render the GUI to PNGs when the run ends (works headless)
                   --dark                start the GUI in dark mode (toggle in the window)
+                  --inspect AGENT       open AGENT's property panel at start (e.g. plow-2, weather)
                   --verbose             also print ticks, weather updates and DF/AMS messages
                   --config FILE         properties file (default config/run.properties)
                   --set key=value       override any property, e.g.
@@ -111,7 +113,8 @@ public final class RunConfiguration {
                                         --set planning.localSearch=false
                 Default inputs: Calgary Beltline district (288 streets), 6 plows, its six-hour storm.
                 Examples:
-                  scripts/run.sh --tick-ms 500                                  (slower: time to act)
+                  scripts/run.sh --tick-ms 300                                  (faster than the default)
+                  scripts/run.sh --headless --tick-ms 0                         (full speed, no window)
                   scripts/run.sh --scenario data/calgary/calm-6h.json            (no-disruption control)
                   scripts/run.sh --network data/sample/district-grid.json \\
                                  --scenario data/sample/storm-6h.json --plows 3   (5 x 5 test grid)

@@ -80,6 +80,11 @@ public final class WeatherReplay {
         return rate;
     }
 
+    /** Operator snow still to fall from {@code tick} on. */
+    public double scheduledExtra(int tick) {
+        return extraSnow.entrySet().stream().filter(e -> e.getKey() >= tick).mapToDouble(java.util.Map.Entry::getValue).sum();
+    }
+
     public void addIncident(int tick, ScriptedIncident i) {
         extraIncidents.computeIfAbsent(tick, k -> new ArrayList<>()).add(i);
     }

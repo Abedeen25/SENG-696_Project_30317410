@@ -70,6 +70,7 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
     }
 
     private boolean localSearch;
+    private int plansComputed;
 
     @Override
     protected DirectiveOutcome onDirective(OperatorDirective d) {
@@ -85,6 +86,7 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
             return DirectiveOutcome.refused("local search is already " + (on ? "on" : "off"));
         }
         localSearch = on;
+        property("Local search", on ? "on (2-opt + relocate)" : "off (greedy construction only)");
         return DirectiveOutcome.applied("local search " + (on ? "on: plans are improved by 2-opt and relocate moves"
                 : "off: plans are the greedy construction") + " from the next request");
     }
@@ -92,6 +94,10 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
     @Override
     protected void onSetup() {
         localSearch = ctx.config().getBool("planning.localSearch");
+        property("Local search", localSearch ? "on (2-opt + relocate)" : "off (greedy construction only)");
+        property("Time budget", ctx.config().getInt("planning.timeLimitSeconds") + " s per plan");
+        property("Plans computed", 0);
+        property("Last plan", "none yet");
         builder = new GreedyPackageBuilder(ctx.world().network());
         improver = new LocalSearchImprover(ctx.world().network());
         validator = new IndependentPlanValidator(ctx.world().network());
@@ -207,6 +213,11 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
         reply.setPerformative(ACLMessage.INFORM);
         fill(reply, new PlanReady(plan));
         double saved = o.greedyM() - plan.getDistanceM();
+        plansComputed++;
+        property("Plans computed", plansComputed);
+        property("Last plan", String.format(java.util.Locale.ROOT, "%s: %d package(s), %.1f km, %d deferred",
+                cp.getRequestId(), result.packages().size(), plan.getDistanceM() / 1000.0,
+                result.deferredDemandIds().size()));
         decision(String.format("%s: %d validated package(s) %s, %d deferred, %.1f km%s, built + validated in %d ms",
                 cp.getRequestId(), result.packages().size(), byClass(result), result.deferredDemandIds().size(),
                 plan.getDistanceM() / 1000.0, saved > 1 ? String.format(" (local search saved %.1f km)", saved / 1000.0)

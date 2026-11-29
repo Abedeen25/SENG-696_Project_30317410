@@ -22,6 +22,7 @@ public final class MonitorFrame extends JFrame {
         super(panel.title());
         this.panel = panel;
         setContentPane(panel);
+        setIconImages(AgentAvatar.appIcons());
         setDefaultCloseOperation(JFrame.DISPOSE_ON_CLOSE);
         addWindowListener(new WindowAdapter() {
             @Override

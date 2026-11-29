@@ -887,14 +887,17 @@ final class DistrictMapView extends JComponent {
             return;
         }
         Point2D d = at(network.node(network.depot().nodeId()));
-        g.setColor(p.ink());
-        g.fill(new RoundRectangle2D.Double(d.getX() - 8, d.getY() - 8, 16, 16, 4, 4));
+        depotMark(g, d.getX(), d.getY(), 20);
+        label(g, "Roads depot", d.getX() + 14, d.getY() - 12, p.ink(), true);
+    }
+
+    /** Depot marker: a dark rounded tile with a home glyph. */
+    private void depotMark(Graphics2D g, double cx, double cy, double s) {
         g.setColor(p.surface());
-        g.setStroke(new BasicStroke(2));
-        g.draw(new RoundRectangle2D.Double(d.getX() - 8, d.getY() - 8, 16, 16, 4, 4));
-        g.setFont(Theme.font(Font.BOLD, 9f));
-        g.drawString("D", (float) d.getX() - 3, (float) d.getY() + 3.5f);
-        label(g, "Roads depot", d.getX() + 11, d.getY() - 10, p.ink(), true);
+        g.fill(new RoundRectangle2D.Double(cx - s / 2 - 2, cy - s / 2 - 2, s + 4, s + 4, s * 0.5, s * 0.5));
+        g.setColor(p.ink());
+        g.fill(new RoundRectangle2D.Double(cx - s / 2, cy - s / 2, s, s, s * 0.42, s * 0.42));
+        Icons.paint(g, Icons.Glyph.HOME, cx - s * 0.32, cy - s * 0.34, s * 0.64, p.surface(), 2.4);
     }
 
     /**
@@ -992,16 +995,14 @@ final class DistrictMapView extends JComponent {
         g.fill(new Ellipse2D.Double(cx - d / 2 - 2, cy - d / 2 - 2, d + 4, d + 4));
         g.setColor(col);
         g.fill(new Ellipse2D.Double(cx - d / 2, cy - d / 2, d, d));
-        String glyph = switch (status) {
-            case NEW -> "?";
-            case RESOLVED -> "✓";
-            case DISMISSED -> "–";
-            case VERIFIED -> category == HazardCategory.ICE ? "❄" : "✕";
+        Icons.Glyph glyph = switch (status) {
+            case NEW -> Icons.Glyph.HELP;
+            case RESOLVED -> Icons.Glyph.CHECKMARK;
+            case DISMISSED -> Icons.Glyph.MINUS;
+            case VERIFIED -> category == HazardCategory.ICE ? Icons.Glyph.SNOW : Icons.Glyph.X;
         };
-        g.setColor(Color.WHITE);
-        g.setFont(Theme.font(Font.BOLD, (float) (d * 0.7)));
-        FontMetrics fm = g.getFontMetrics();
-        g.drawString(glyph, (float) (cx - fm.stringWidth(glyph) / 2.0), (float) (cy + fm.getAscent() / 2.0 - 1.5));
+        double gs = status == HazardStatus.NEW ? d * 0.86 : d * 0.66;
+        Icons.paint(g, glyph, cx - gs / 2, cy - gs / 2, gs, Color.WHITE, status == HazardStatus.NEW ? 2.2 : 2.8);
     }
 
     // ---- chrome: title, scale bar, legend -------------------------------------------------------
@@ -1108,13 +1109,10 @@ final class DistrictMapView extends JComponent {
         l.add(new Item(26, (g, x, y) -> line(g, x, y, new BasicStroke(2.2f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND,
                 1, new float[]{6, 5}, 0), p.ask()), "deadhead"));
         l.add(null);
-        l.add(new Item(12, (g, x, y) -> {
-            g.setColor(p.ink());
-            g.fill(new RoundRectangle2D.Double(x, y - 6, 12, 12, 3, 3));
-        }, "Depot"));
-        l.add(new Item(18, (g, x, y) -> AgentAvatar.paint(g, "plow-1", x + 9, y, 18, AgentAvatar.Activity.ACTIVE, 0), "Plow"));
-        l.add(new Item(18, (g, x, y) -> AgentAvatar.paint(g, "plow-0", x + 9, y, 18, AgentAvatar.Activity.FAILED, 0),
-                "\u2715 Failed plow"));
+        l.add(new Item(14, (g, x, y) -> depotMark(g, x + 7, y, 14), "Depot"));
+        l.add(new Item(18, (g, x, y) -> AgentAvatar.paint(g, "plow-", x + 9, y, 18, AgentAvatar.Activity.ACTIVE, 0), "Plow"));
+        l.add(new Item(18, (g, x, y) -> AgentAvatar.paint(g, "plow-", x + 9, y, 18, AgentAvatar.Activity.FAILED, 0),
+                "Failed plow"));
         l.add(new Item(16, (g, x, y) -> hazardIcon(g, HazardStatus.NEW, HazardCategory.ICE, x + 8, y, 14),
                 "Hazard under review"));
         l.add(new Item(16, (g, x, y) -> hazardIcon(g, HazardStatus.VERIFIED, HazardCategory.ICE, x + 8, y, 14),

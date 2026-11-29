@@ -54,6 +54,7 @@ public class WeatherAgent extends SnowAgent {
         replay = new WeatherReplay(ctx.scenario(), ctx.world(), ctx.config().getDouble("snow.serviceThresholdCm"));
         addBehaviour(publisher);
         state("Waiting for subscribers");
+        publishProperties(0, 0.0);
     }
 
     @Override
@@ -109,10 +110,27 @@ public class WeatherAgent extends SnowAgent {
         }
         state(String.format("Publishing · forecast %.1f cm · fallen %.1f cm", entry.forecastCm(),
                 ctx.world().totalSnowfallCm()));
+        publishProperties(t.tick() + 1, entry.forecastCm());
         if (t.last()) {
             decision("scenario ended at tick " + t.tick() + "; signalled scenarioEnded to subscribers");
             state("Scenario ended");
         }
+    }
+
+    private double lastForecast;
+
+    /** Parameters and figures shown in the GUI's agent inspector. */
+    private void publishProperties(int nextTick, Double forecast) {
+        if (forecast != null) {
+            lastForecast = forecast;
+        }
+        property("Snowfall rate", String.format(Locale.ROOT, "×%.2f of the storm script", replay.rate()));
+        property("Extra snow scheduled", String.format(Locale.ROOT, "%.1f cm", replay.scheduledExtra(nextTick)));
+        property("Snow fallen", String.format(Locale.ROOT, "%.1f cm", ctx.world().totalSnowfallCm()));
+        property("Forecast accumulation", String.format(Locale.ROOT, "%.1f cm", lastForecast));
+        property("Open official incidents", openIncidents.isEmpty() ? "none" : openIncidents.entrySet().stream()
+                .map(e -> e.getKey() + " on edge " + e.getValue()).collect(Collectors.joining(", ")));
+        property("Subscribers", ctx.subscriberCount());
     }
 
     // ---- operator directives ---------------------------------------------------------------------
@@ -127,6 +145,14 @@ public class WeatherAgent extends SnowAgent {
         }
         int tick = tick(); // the OPERATOR phase precedes this tick's WEATHER phase
         String occ = "op-" + d.getDirectiveId();
+        try {
+            return weatherDirective(kind, d, tick, occ);
+        } finally {
+            publishProperties(tick, null);
+        }
+    }
+
+    private DirectiveOutcome weatherDirective(DirectiveKind kind, OperatorDirective d, int tick, String occ) {
         return switch (kind) {
             case SNOW_BURST -> {
                 if (d.getAmount() <= 0 || d.getAmount() > 50) {

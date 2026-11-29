@@ -62,7 +62,8 @@ import java.util.function.Function;
  *       <b>City map</b> (Calgary street map with lanes, depot, plows, hazards, the
  *       selected route and the route board) and
  *       <b>Message log</b> (every ACL message with its full content).</li>
- *   <li>Right: the <b>operator console</b> (directives to the agents, with their answers) and the
+ *   <li>Right: the <b>agent property panel</b> of the agent selected on the left (its properties,
+ *       controls to direct or modify it, a command box and its directives with answers) and the
  *       activity timeline of decisions with avatars.</li>
  * </ul>
  *
@@ -83,7 +84,8 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     private final Map<String, AgentCard> cards = new LinkedHashMap<>();
     private final JPanel cardList = new JPanel();
     private final AgentNetworkView network;
-    private OperatorPanel operator;
+    private AgentInspector operator;
+    private JTabbedPane side;
 
     // map + route board
     private final DistrictMapView map;
@@ -114,7 +116,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
     private final JCheckBox routeHistory = new JCheckBox("Show superseded and ended packages");
 
     private final JTabbedPane tabs = new JTabbedPane();
-    private final JButton pause = new JButton("⏸  Pause");
+    private final JButton pause = new JButton("Pause");
     private final JLabel status = new JLabel(" ");
     private String outcome;
 
@@ -139,7 +141,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         super(new BorderLayout(0, 12));
         this.ctx = ctx;
         this.clock = ctx.clock();
-        setBorder(BorderFactory.createEmptyBorder(14, 16, 10, 16));
+        setBorder(BorderFactory.createEmptyBorder(14, 18, 10, 18));
 
         // ---- agents column
         cardList.setOpaque(false);
@@ -149,7 +151,7 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         }
         JScrollPane cardScroll = bare(new JScrollPane(cardList));
         cardScroll.setPreferredSize(new Dimension(300, 400));
-        JPanel agentsColumn = Card.titled("Agents", cardScroll);
+        JPanel agentsColumn = Card.titled(Icons.Glyph.NETWORK, "Agents", "click one to direct it", cardScroll);
 
         // ---- live network
         network = new AgentNetworkView(ctx.agentNames());
@@ -189,28 +191,34 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         mapPane.setOpaque(false);
 
         // ---- operator console beside the map
-        operator = new OperatorPanel(ctx, map);
+        operator = new AgentInspector(ctx, map, a -> cards.containsKey(a) ? cards.get(a).state() : null);
+        operator.onAgentSelected(a -> cards.forEach((name, card) -> card.setSelected(name.equals(a))));
+        network.onSelect(this::selectAgent);
         map.setListener(new DistrictMapView.MapListener() {
             @Override
             public void streetClicked(ca.ucalgary.seng696.snowplow.domain.DirectedEdge edge, java.awt.event.MouseEvent e,
                                       boolean popup) {
-                operator.selectStreet(edge);
-                if (popup) {
+                operator.rememberStreet(edge);
+                if (!popup) {
+                    operator.showStreet(edge);
+                    showInspector();
+                } else {
                     operator.streetMenu(edge).show(map, e.getX(), e.getY());
                 }
             }
 
             @Override
             public void plowClicked(long plowId, java.awt.event.MouseEvent e, boolean popup) {
-                operator.selectPlow(plowId);
                 if (popup) {
-                    operator.plowMenu(plowId).show(map, e.getX(), e.getY());
+                    operator.agentMenu(SnowVocabulary.plowName(plowId)).show(map, e.getX(), e.getY());
+                } else {
+                    selectAgent(SnowVocabulary.plowName(plowId));
                 }
             }
 
             @Override
             public void cleared() {
-                operator.selectStreet(null);
+                map.setSelectedEdge(null);
             }
         });
 
@@ -258,20 +266,22 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         messagePane.add(filters, BorderLayout.NORTH);
         messagePane.add(messageSplit, BorderLayout.CENTER);
 
-        tabs.putClientProperty("JTabbedPane.tabType", "card");
-        tabs.addTab("City map", padded(mapPane));
-        tabs.addTab("Live network", padded(network));
-        tabs.addTab("Message log", padded(messagePane));
+        tabs.putClientProperty("JTabbedPane.tabType", "underlined");
+        tabs.putClientProperty("JTabbedPane.tabIconPlacement", javax.swing.SwingConstants.LEADING);
+        tabs.addTab("City map", Icons.icon(Icons.Glyph.MAP, 16), padded(mapPane));
+        tabs.addTab("Live network", Icons.icon(Icons.Glyph.NETWORK, 16), padded(network));
+        tabs.addTab("Message log", Icons.icon(Icons.Glyph.LIST, 16), padded(messagePane));
 
         // ---- activity timeline
         feed = new ActivityFeed(clock::clockText);
         JScrollPane feedScroll = bare(new JScrollPane(feed));
         feedScroll.setPreferredSize(new Dimension(360, 400));
         // right column: the operator console (input to the agents) and the activity timeline
-        JTabbedPane side = new JTabbedPane();
-        side.putClientProperty("JTabbedPane.tabType", "card");
-        side.addTab("Operator console", padded(operator));
-        side.addTab("Activity", padded(feedScroll));
+        side = new JTabbedPane();
+        side.putClientProperty("JTabbedPane.tabType", "underlined");
+        side.addTab("Agent", Icons.icon(Icons.Glyph.SLIDERS, 16), padded(operator));
+        side.addTab("Activity", Icons.icon(Icons.Glyph.ACTIVITY, 16), padded(feedScroll));
+        side.setToolTipTextAt(0, "Properties of the selected agent, and directions to it");
         side.setPreferredSize(new Dimension(372, 400));
         JPanel activityColumn = new JPanel(new BorderLayout());
         activityColumn.setOpaque(false);
@@ -296,6 +306,10 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         add(status, BorderLayout.SOUTH);
 
         refreshTiles();
+        String inspect = ctx.config().get("ui.inspect");
+        if (inspect != null && !inspect.isBlank() && cards.containsKey(inspect.trim())) {
+            selectAgent(inspect.trim());
+        }
         Theme.onChange(this::themeChanged);
         themeChanged();
 
@@ -306,58 +320,115 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         }).start();
     }
 
+    private static final int MAX_TICK_MILLIS = 3000;
+
+    /** "1.0 s / tick" or "max speed". */
+    private static String pace(long ms) {
+        return ms == 0 ? "max speed" : String.format(java.util.Locale.ROOT, "%.1f s / tick", ms / 1000.0);
+    }
+
     String title() {
         return "Snow Plowing MAS — " + ctx.runId();
     }
 
     private JComponent topBar() {
+        JComponent mark = new JComponent() {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                AgentAvatar.paintAppMark((Graphics2D) g, 0, 2, 38);
+            }
+        };
+        mark.setPreferredSize(new Dimension(38, 42));
         JLabel title = new JLabel("Snow Plowing MAS");
-        title.setFont(Theme.font(Font.BOLD, 20f));
-        JLabel sub = new JLabel(String.format("%s   ·   %d plows   ·   %s   ·   seed %d   ·   %s",
+        title.setFont(Theme.font(Font.BOLD, 18f));
+        JLabel sub = new JLabel(String.format("%s  ·  %d plows  ·  %s  ·  seed %d  ·  %s",
                 ctx.inputs().network().name(), ctx.inputs().fleet().size(), ctx.inputs().scenario().name(),
                 ctx.inputs().scenario().seed(), ctx.runId()));
         sub.setFont(Theme.font(Font.PLAIN, 12f));
+        Runnable subColor = () -> sub.setForeground(Theme.p().ink2());
+        subColor.run();
+        Theme.onChange(subColor);
         JPanel titles = new JPanel();
         titles.setOpaque(false);
         titles.setLayout(new BoxLayout(titles, BoxLayout.Y_AXIS));
         titles.add(title);
-        titles.add(Box.createVerticalStrut(2));
+        titles.add(Box.createVerticalStrut(1));
         titles.add(sub);
+        JPanel brand = new JPanel(new FlowLayout(FlowLayout.LEFT, 12, 0));
+        brand.setOpaque(false);
+        brand.add(mark);
+        brand.add(titles);
 
-        pause.putClientProperty("JButton.buttonType", "roundRect");
+        pause.putClientProperty("JButton.buttonType", "toolBarButton");
         pause.setFont(Theme.font(Font.BOLD, 12.5f));
+        pause.setIcon(Icons.icon(Icons.Glyph.PAUSE, 14));
+        pause.setIconTextGap(7);
+        pause.setToolTipText("Pause or resume the clock (results do not depend on it)");
         pause.addActionListener(e -> {
             boolean p = !clock.isPaused();
             clock.setPaused(p);
-            pause.setText(p ? "▶  Resume" : "⏸  Pause");
+            pause.setText(p ? "Resume" : "Pause");
+            pause.setIcon(Icons.icon(p ? Icons.Glyph.PLAY : Icons.Glyph.PAUSE, 14));
         });
 
-        JSlider speed = new JSlider(0, 1000, 1000 - (int) Math.min(1000, clock.tickWallMillis()));
+        // wall time per tick: 3 s (left, slowest) … 0 s (right, as fast as possible)
+        JSlider speed = new JSlider(0, MAX_TICK_MILLIS, MAX_TICK_MILLIS
+                - (int) Math.min(MAX_TICK_MILLIS, clock.tickWallMillis()));
         speed.setPreferredSize(new Dimension(140, speed.getPreferredSize().height));
         speed.setOpaque(false);
-        speed.setToolTipText("Simulation speed (right = faster)");
-        speed.addChangeListener(e -> clock.setTickWallMillis(1000 - speed.getValue()));
-        JLabel speedLabel = new JLabel("Speed");
+        speed.setToolTipText("Simulation speed: wall time per tick of 60 simulated seconds (right = faster)");
+        JLabel speedValue = new JLabel(pace(clock.tickWallMillis()));
+        speedValue.setFont(Theme.font(Font.PLAIN, 12f));
+        speedValue.setPreferredSize(new Dimension(72, speedValue.getPreferredSize().height));
+        speed.addChangeListener(e -> {
+            long ms = MAX_TICK_MILLIS - speed.getValue();
+            clock.setTickWallMillis(ms);
+            speedValue.setText(pace(ms));
+        });
+        JLabel speedLabel = new JLabel(Icons.icon(Icons.Glyph.GAUGE, 16, () -> Theme.p().ink2()));
+        speedLabel.setToolTipText("Simulation speed");
 
-        JButton themeButton = new JButton(Theme.isDark() ? "☀  Light" : "☾  Dark");
-        themeButton.putClientProperty("JButton.buttonType", "roundRect");
+        JButton themeButton = new JButton(Icons.icon(Theme.isDark() ? Icons.Glyph.SUN : Icons.Glyph.MOON, 16));
+        themeButton.putClientProperty("JButton.buttonType", "toolBarButton");
+        themeButton.setToolTipText(Theme.isDark() ? "Light theme" : "Dark theme");
         themeButton.addActionListener(e -> {
             Theme.setDark(!Theme.isDark());
-            themeButton.setText(Theme.isDark() ? "☀  Light" : "☾  Dark");
+            themeButton.setIcon(Icons.icon(Theme.isDark() ? Icons.Glyph.SUN : Icons.Glyph.MOON, 16));
+            themeButton.setToolTipText(Theme.isDark() ? "Light theme" : "Dark theme");
         });
 
-        JPanel controls = new JPanel(new FlowLayout(FlowLayout.RIGHT, 10, 6));
-        controls.setOpaque(false);
+        // the controls sit together in one rounded toolbar
+        Card controls = new Card(new FlowLayout(FlowLayout.RIGHT, 8, 0));
+        controls.setBorder(BorderFactory.createEmptyBorder(5, 8, 5, 8));
         controls.add(pause);
+        controls.add(divider());
         controls.add(speedLabel);
         controls.add(speed);
+        controls.add(speedValue);
+        controls.add(divider());
         controls.add(themeButton);
+        JPanel right = new JPanel(new java.awt.GridBagLayout());
+        right.setOpaque(false);
+        right.add(controls);
 
         JPanel bar = new JPanel(new BorderLayout());
         bar.setOpaque(false);
-        bar.add(titles, BorderLayout.WEST);
-        bar.add(controls, BorderLayout.EAST);
+        bar.add(brand, BorderLayout.WEST);
+        bar.add(right, BorderLayout.EAST);
         return bar;
+    }
+
+    /** Thin vertical rule between toolbar groups. */
+    private static JComponent divider() {
+        JComponent d = new JComponent() {
+            @Override
+            protected void paintComponent(java.awt.Graphics g) {
+                g.setColor(Theme.p().hairline());
+                g.fillRect(getWidth() / 2, 4, 1, getHeight() - 8);
+            }
+        };
+        d.setPreferredSize(new Dimension(9, 26));
+        return d;
     }
 
     private JComponent tiles() {
@@ -442,11 +513,17 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
 
     private void addCard(String agent) {
         AgentCard c = new AgentCard(agent);
-        c.setToolTipText("right-click: ask " + agent + " to …");
         c.addMouseListener(new java.awt.event.MouseAdapter() {
             @Override
             public void mousePressed(java.awt.event.MouseEvent e) {
                 popup(e);
+            }
+
+            @Override
+            public void mouseClicked(java.awt.event.MouseEvent e) {
+                if (javax.swing.SwingUtilities.isLeftMouseButton(e)) {
+                    selectAgent(agent);
+                }
             }
 
             @Override
@@ -466,6 +543,28 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         cards.put(agent, c);
         cardList.add(c);
         cardList.add(Box.createVerticalStrut(2));
+    }
+
+    /** Shows an agent's properties and directions in the right panel and highlights its card. */
+    void selectAgent(String agent) {
+        if (agent == null) {
+            return;
+        }
+        operator.showAgent(agent);
+        if (isPlow(agent)) {
+            map.setSelectedPlow(Long.parseLong(agent.substring(SnowVocabulary.PLOW_PREFIX.length())));
+        }
+        AgentCard c = cards.get(agent);
+        if (c != null) {
+            c.scrollRectToVisible(new java.awt.Rectangle(0, 0, c.getWidth(), c.getHeight()));
+        }
+        showInspector();
+    }
+
+    private void showInspector() {
+        if (side != null) {
+            side.setSelectedIndex(0);
+        }
     }
 
     private static boolean isPlow(String agent) {
@@ -552,7 +651,8 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
             refreshTiles();
             refreshRoutes();
             pause.setEnabled(false);
-            pause.setText("✔  Finished");
+            pause.setText("Finished");
+            pause.setIcon(Icons.icon(Icons.Glyph.CHECKMARK, 14));
             operator.refresh();
         });
     }
@@ -695,9 +795,13 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
 
     private static JComponent padded(JComponent c) {
         JPanel p = new Card(new BorderLayout());
-        p.setBorder(BorderFactory.createEmptyBorder(8, 8, 8, 8));
+        p.setBorder(BorderFactory.createEmptyBorder(10, 10, 10, 10));
         p.add(c, BorderLayout.CENTER);
-        return p;
+        JPanel gap = new JPanel(new BorderLayout());
+        gap.setOpaque(false);
+        gap.setBorder(BorderFactory.createEmptyBorder(8, 0, 0, 0)); // space under the tab strip
+        gap.add(p, BorderLayout.CENTER);
+        return gap;
     }
 
     /** Performative in the same three tones as the live network. */

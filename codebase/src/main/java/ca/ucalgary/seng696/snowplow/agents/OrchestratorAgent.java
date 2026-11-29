@@ -1266,6 +1266,7 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
     private void showState() {
         if (eventId == null) {
             state(String.format("Monitoring · forecast %.1f cm", lastForecast));
+            publishProperties();
             return;
         }
         int total = ctx.world().ledger().size();
@@ -1276,6 +1277,24 @@ public class OrchestratorAgent extends SnowAgent implements PlanRequestBehaviour
         long hazards = authority.verified().size();
         state(String.format("%s · %s · %d/%d passes%s%s", label(status), eventId, done, total,
                 status == EventStatus.CLOSED ? "" : awards, hazards > 0 ? " · " + hazards + " hazard(s)" : ""));
+        publishProperties();
+    }
+
+    /** Parameters and figures shown in the GUI's agent inspector. */
+    private void publishProperties() {
+        property("Allocation policy", fixedPolicy ? "fixed assignments (baseline)" : "adaptive repair");
+        property("Re-plan interval", replanInterval + " tick(s)");
+        property("Verification threshold", String.format(java.util.Locale.ROOT, "confidence ≥ %.2f",
+                authority.verifyThreshold()));
+        property("Snow event", eventId == null ? String.format(java.util.Locale.ROOT, "not open (forecast %.1f cm)",
+                lastForecast) : eventId + " · " + label(status));
+        property("Passes done", ctx.world().ledger().completedCount() + " / " + ctx.world().ledger().size());
+        property("Plan revision", planRevision == 0 ? "none yet" : "r" + planRevision);
+        property("Plows in directory", plows.size() + (failedPlows.isEmpty() ? "" : " (" + failedPlows.size()
+                + " failed)"));
+        property("Verified hazards", authority.verified().size());
+        property("Closed by operator", operatorClosures.isEmpty() ? "none" : "edges " + operatorClosures.keySet());
+        property("Priority 1 by operator", operatorPriority.isEmpty() ? "none" : "edges " + operatorPriority.keySet());
     }
 
     private static String label(EventStatus s) {

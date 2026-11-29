@@ -24,8 +24,8 @@ final class KpiTile extends JComponent {
     KpiTile(Icons.Glyph glyph, String title) {
         this.glyph = glyph;
         this.title = title;
-        setPreferredSize(new Dimension(200, 92));
-        setMinimumSize(new Dimension(150, 92));
+        setPreferredSize(new Dimension(200, 96));
+        setMinimumSize(new Dimension(150, 96));
     }
 
     void set(String value, String caption) {
@@ -56,27 +56,27 @@ final class KpiTile extends JComponent {
         g.draw(card);
 
         Color tone = accent != null ? accent : p.ask();
-        // icon chip
-        g.setColor(Theme.alpha(tone, p.dark() ? 0.25 : 0.12));
-        g.fill(new RoundRectangle2D.Double(14, 14, 32, 32, 12, 12));
-        Icons.paint(g, glyph, 19, 19, 22, tone);
+        // label row: small tinted icon chip and the title
+        g.setColor(Theme.alpha(tone, p.dark() ? 0.22 : 0.10));
+        g.fill(new RoundRectangle2D.Double(14, 13, 26, 26, 9, 9));
+        Icons.paint(g, glyph, 19, 18, 16, tone);
+        g.setColor(p.ink2());
+        g.setFont(Theme.font(Font.PLAIN, 12f));
+        g.drawString(fit(g, title, w - 60), 48, 30);
 
-        g.setColor(p.ink2());
-        g.setFont(Theme.font(Font.PLAIN, 11.5f));
-        g.drawString(title, 56, 26);
         g.setColor(p.ink());
-        g.setFont(Theme.font(Font.BOLD, 20f));
-        g.drawString(fit(g, value, w - 66), 56, 50);
+        g.setFont(Theme.font(Font.BOLD, 19f));
+        g.drawString(fit(g, value, w - 28), 14, 63);
         g.setColor(p.ink2());
         g.setFont(Theme.font(Font.PLAIN, 11.5f));
-        g.drawString(fit(g, caption, w - 28), 14, 70);
+        g.drawString(fit(g, caption, w - 28), 14, 80);
 
         if (progress >= 0) {
             double bw = w - 28;
-            g.setColor(p.hairline());
-            g.fill(new RoundRectangle2D.Double(14, h - 14, bw, 5, 5, 5));
+            g.setColor(Theme.alpha(p.ink2(), p.dark() ? 0.22 : 0.12));
+            g.fill(new RoundRectangle2D.Double(14, h - 9, bw, 3, 3, 3));
             g.setColor(tone);
-            g.fill(new RoundRectangle2D.Double(14, h - 14, Math.max(5, bw * Math.min(1, progress)), 5, 5, 5));
+            g.fill(new RoundRectangle2D.Double(14, h - 9, Math.max(3, bw * Math.min(1, progress)), 3, 3, 3));
         }
         g.dispose();
     }

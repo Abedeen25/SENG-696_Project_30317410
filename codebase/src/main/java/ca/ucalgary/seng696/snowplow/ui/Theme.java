@@ -41,14 +41,14 @@ public final class Theme {
     }
 
     public static final Palette LIGHT = new Palette(false,
-            Color.WHITE, new Color(0xf4f5f7), new Color(0x191919), new Color(0x666666),
-            new Color(0xc2c2c2), new Color(0xe7e7e7), new Color(0x257de0), new Color(0x00b894),
-            new Color(0x0aac23), new Color(0xfbb315), new Color(0xdc3c3d), new Color(255, 255, 255, 220));
+            Color.WHITE, new Color(0xf3f4f6), new Color(0x111827), new Color(0x6b7280),
+            new Color(0xc9ced6), new Color(0xe5e7eb), new Color(0x2563eb), new Color(0x0d9488),
+            new Color(0x16a34a), new Color(0xf59e0b), new Color(0xdc2626), new Color(255, 255, 255, 225));
 
     public static final Palette DARK = new Palette(true,
-            new Color(0x1f2023), new Color(0x141517), new Color(0xefefef), new Color(0x9c9c9c),
-            new Color(0x474747), new Color(0x303030), new Color(0x338ced), new Color(0x00a888),
-            new Color(0x0aac23), new Color(0xfbb315), new Color(0xdc3c3d), new Color(31, 32, 35, 220));
+            new Color(0x181a1f), new Color(0x0f1013), new Color(0xf3f4f6), new Color(0x9ca3af),
+            new Color(0x4b5563), new Color(0x2a2e36), new Color(0x3b82f6), new Color(0x14b8a6),
+            new Color(0x22c55e), new Color(0xfbbf24), new Color(0xef4444), new Color(24, 26, 31, 225));
 
     private static volatile Palette current = LIGHT;
     private static final List<Runnable> listeners = new CopyOnWriteArrayList<>();
@@ -94,25 +94,70 @@ public final class Theme {
 
     private static void apply(boolean dark) {
         current = dark ? DARK : LIGHT;
-        UIManager.put("Component.arc", 12);
-        UIManager.put("Button.arc", 999);
-        UIManager.put("ToggleButton.arc", 999);
-        UIManager.put("ScrollBar.thumbArc", 999);
-        UIManager.put("ScrollBar.width", 10);
-        UIManager.put("TabbedPane.showTabSeparators", false);
-        UIManager.put("TabbedPane.tabHeight", 34);
-        UIManager.put("TabbedPane.selectedBackground", current.surface());
-        UIManager.put("Table.showHorizontalLines", true);
-        UIManager.put("Table.intercellSpacing", new java.awt.Dimension(0, 1));
-        UIManager.put("Table.rowHeight", 24);
-        UIManager.put("SplitPane.dividerSize", 6);
-        UIManager.put("Panel.background", current.plane());
+        // accent and neutral steps for every standard Swing component
+        java.util.Map<String, String> extra = new java.util.HashMap<>();
+        extra.put("@accentColor", hex(current.ask()));
+        extra.put("@background", hex(current.plane()));
+        FlatLaf.setGlobalExtraDefaults(extra);
         try {
             UIManager.setLookAndFeel(dark ? new FlatDarkLaf() : new FlatLightLaf());
         } catch (Exception e) {
             // keep the current look and feel
         }
+        java.awt.Color hair = current.hairline();
+        UIManager.put("Component.arc", 10);
+        UIManager.put("Button.arc", 10);
+        UIManager.put("ToggleButton.arc", 10);
+        UIManager.put("TextComponent.arc", 10);
+        UIManager.put("Component.focusWidth", 1);
+        UIManager.put("Component.innerFocusWidth", 0);
+        UIManager.put("Button.borderColor", hair);
+        UIManager.put("Button.background", current.surface());
+        UIManager.put("Button.hoverBackground", mix(current.surface(), current.ask(), 0.06));
+        UIManager.put("Button.pressedBackground", mix(current.surface(), current.ask(), 0.12));
+        UIManager.put("Component.borderColor", hair);
+        UIManager.put("ScrollBar.thumbArc", 999);
+        UIManager.put("ScrollBar.thumbInsets", new java.awt.Insets(2, 2, 2, 2));
+        UIManager.put("ScrollBar.width", 10);
+        UIManager.put("ScrollBar.track", current.surface());
+        UIManager.put("ScrollPane.border", javax.swing.BorderFactory.createLineBorder(hair));
+        UIManager.put("TabbedPane.showTabSeparators", false);
+        UIManager.put("TabbedPane.tabHeight", 38);
+        UIManager.put("TabbedPane.tabType", "underlined");
+        UIManager.put("TabbedPane.underlineColor", current.ask());
+        UIManager.put("TabbedPane.inactiveUnderlineColor", current.axis());
+        UIManager.put("TabbedPane.tabSelectionHeight", 2);
+        UIManager.put("TabbedPane.contentSeparatorHeight", 1);
+        UIManager.put("TabbedPane.contentAreaColor", hair);
+        UIManager.put("TabbedPane.selectedBackground", null);
+        UIManager.put("TabbedPane.hoverColor", mix(current.plane(), current.ink(), 0.04));
+        UIManager.put("TabbedPane.selectedForeground", current.ink());
+        UIManager.put("TabbedPane.foreground", current.ink2());
+        UIManager.put("TabbedPane.tabInsets", new java.awt.Insets(4, 12, 4, 12));
+        UIManager.put("Table.showHorizontalLines", true);
+        UIManager.put("Table.showVerticalLines", false);
+        UIManager.put("Table.gridColor", hair);
+        UIManager.put("Table.intercellSpacing", new java.awt.Dimension(0, 1));
+        UIManager.put("Table.rowHeight", 26);
+        UIManager.put("Table.selectionBackground", mix(current.surface(), current.ask(), current.dark() ? 0.28 : 0.14));
+        UIManager.put("Table.selectionForeground", current.ink());
+        UIManager.put("Table.selectionInactiveBackground", mix(current.surface(), current.ask(), current.dark() ? 0.2 : 0.09));
+        UIManager.put("Table.selectionInactiveForeground", current.ink());
+        UIManager.put("TableHeader.background", current.surface());
+        UIManager.put("TableHeader.foreground", current.ink2());
+        UIManager.put("TableHeader.separatorColor", current.surface());
+        UIManager.put("TableHeader.bottomSeparatorColor", hair);
+        UIManager.put("TableHeader.height", 28);
+        UIManager.put("SplitPane.dividerSize", 8);
+        UIManager.put("SplitPaneDivider.gripColor", current.axis());
+        UIManager.put("Slider.trackWidth", 3);
+        UIManager.put("Slider.thumbSize", new java.awt.Dimension(14, 14));
+        UIManager.put("ToolTip.border", javax.swing.BorderFactory.createEmptyBorder(6, 8, 6, 8));
         UIManager.put("Panel.background", current.plane());
+    }
+
+    private static String hex(Color c) {
+        return String.format("#%02x%02x%02x", c.getRed(), c.getGreen(), c.getBlue());
     }
 
     // ---- helpers ---------------------------------------------------------------------------

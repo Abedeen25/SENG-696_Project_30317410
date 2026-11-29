@@ -12,7 +12,6 @@ import java.awt.Graphics;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
 import java.awt.event.MouseEvent;
-import java.awt.geom.Arc2D;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Point2D;
@@ -60,6 +59,24 @@ final class AgentNetworkView extends JComponent {
         this.agents = new ArrayList<>(agents);
         setPreferredSize(new Dimension(700, 480));
         setToolTipText("");
+        addMouseListener(new java.awt.event.MouseAdapter() {
+            @Override
+            public void mouseClicked(MouseEvent e) {
+                for (Map.Entry<String, Point2D> n : layout.entrySet()) {
+                    if (n.getValue().distance(e.getPoint()) <= nodeSize / 2 && onSelect != null) {
+                        onSelect.accept(n.getKey());
+                        return;
+                    }
+                }
+            }
+        });
+    }
+
+    private java.util.function.Consumer<String> onSelect;
+
+    /** Clicking an agent node selects that agent (shows its properties). */
+    void onSelect(java.util.function.Consumer<String> c) {
+        onSelect = c;
     }
 
     /** A Plow that joined during the run. */
@@ -330,9 +347,6 @@ final class AgentNetworkView extends JComponent {
                     pulses.getOrDefault(agent, 0.0));
             Matcher work = PLOW_WORK.matcher(state);
             boolean working = agent.startsWith(SnowVocabulary.PLOW_PREFIX) && work.find();
-            if (working) {
-                progressRing(g, pt, Integer.parseInt(work.group(2)), Integer.parseInt(work.group(3)));
-            }
             g.setFont(Theme.font(Font.BOLD, 12f));
             FontMetrics fm = g.getFontMetrics();
             double ty = pt.getY() + nodeSize / 2 + 16;
@@ -344,7 +358,7 @@ final class AgentNetworkView extends JComponent {
                 s = s + " " + work.group(1) + " · " + work.group(2) + "/" + work.group(3);
             }
             Color sc = switch (AgentAvatar.activity(state)) {
-                case ACTIVE -> p.ask();
+                case ACTIVE -> p.dark() ? p.good() : Theme.mix(p.good(), p.ink(), 0.25);
                 case FAILED -> p.critical();
                 case IDLE -> p.ink2();
             };
@@ -352,6 +366,9 @@ final class AgentNetworkView extends JComponent {
                 s = "✕ " + s;
             }
             halo(g, s, pt.getX() - fm.stringWidth(s) / 2.0, ty + 15, sc);
+            if (working) {
+                progressBar(g, pt.getX(), ty + 24, Integer.parseInt(work.group(2)), Integer.parseInt(work.group(3)));
+            }
         }
 
         legend(g);
@@ -361,17 +378,15 @@ final class AgentNetworkView extends JComponent {
     /** "Driving · pkg-03 · 5/16 passes" → package, done, total. */
     private static final Pattern PLOW_WORK = Pattern.compile("(pkg-\\d+) · (\\d+)/(\\d+) passes");
 
-    /** Progress ring outside a working plow's avatar: passes done of its package. */
-    private void progressRing(Graphics2D g, Point2D c, int done, int total) {
+    /** Slim bar under a working plow's label: passes done of its package. */
+    private void progressBar(Graphics2D g, double cx, double y, int done, int total) {
         Theme.Palette p = Theme.p();
-        double r = nodeSize / 2 + 7;
-        Arc2D track = new Arc2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r, 90, -360, Arc2D.OPEN);
-        g.setStroke(new BasicStroke(4f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-        g.setColor(p.hairline());
-        g.draw(track);
+        double w = Math.max(40, nodeSize * 0.9);
+        g.setColor(Theme.alpha(p.ink2(), p.dark() ? 0.25 : 0.15));
+        g.fill(new RoundRectangle2D.Double(cx - w / 2, y, w, 4, 4, 4));
         if (total > 0 && done > 0) {
             g.setColor(p.good());
-            g.draw(new Arc2D.Double(c.getX() - r, c.getY() - r, 2 * r, 2 * r, 90, -360.0 * done / total, Arc2D.OPEN));
+            g.fill(new RoundRectangle2D.Double(cx - w / 2, y, Math.max(4, w * done / total), 4, 4, 4));
         }
     }
 
@@ -401,7 +416,7 @@ final class AgentNetworkView extends JComponent {
 
     private static final String[] LEGEND = {
             "asking (request, cfp, propose, subscribe)", "answering (inform, agree, accept)",
-            "\u2715 refuse / reject / failure", "plow ring = passes done", "number on link = messages"};
+            "\u2715 refuse / reject / failure", "bar under a plow = passes done", "number on link = messages"};
     private static final int LEGEND_ROW = 18;
 
     /** Legend rows needed at the current width (items wrap instead of being clipped). */
@@ -437,11 +452,10 @@ final class AgentNetworkView extends JComponent {
                 case 1 -> legendDot(g, x, y, p.answer(), LEGEND[i]);
                 case 2 -> legendDot(g, x, y, p.critical(), LEGEND[i]);
                 case 3 -> {
-                    g.setStroke(new BasicStroke(2.5f, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
-                    g.setColor(p.hairline());
-                    g.draw(new Ellipse2D.Double(x, y - 5, 10, 10));
+                    g.setColor(Theme.alpha(p.ink2(), p.dark() ? 0.25 : 0.15));
+                    g.fill(new RoundRectangle2D.Double(x - 2, y - 2, 14, 4, 4, 4));
                     g.setColor(p.good());
-                    g.draw(new Arc2D.Double(x, y - 5, 10, 10, 90, -240, Arc2D.OPEN));
+                    g.fill(new RoundRectangle2D.Double(x - 2, y - 2, 9, 4, 4, 4));
                     g.setColor(p.ink2());
                     g.drawString(LEGEND[i], x + 17, y + 4);
                 }
@@ -468,7 +482,8 @@ final class AgentNetworkView extends JComponent {
             if (e.getValue().distance(ev.getPoint()) <= nodeSize / 2) {
                 String a = e.getKey();
                 return "<html><b>" + a + "</b> · " + AgentAvatar.Kind.of(a).label() + "<br>"
-                        + SnowVocabulary.gaiaRoles(a) + "<br>" + states.getOrDefault(a, "Starting") + "</html>";
+                        + SnowVocabulary.gaiaRoles(a) + "<br>" + states.getOrDefault(a, "Starting")
+                        + "<br><i>click: properties and directions</i></html>";
             }
         }
         for (String[] link : links()) {

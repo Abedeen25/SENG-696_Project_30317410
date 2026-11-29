@@ -23,13 +23,15 @@ Section references such as "A2 §11.2" point into those documents.
 
 Beyond A2, the system is **interactive**:
 
-- An **operator console** lets you give input to the agents while they run.
+- Select any agent in the list on the left and its **property panel** opens on the right.
+  The panel shows what the agent currently believes and lets you direct or modify it while it
+  runs, with buttons or typed commands.
 - An **Operator agent** turns each input into a FIPA-REQUEST to the agent that owns the
   decision, which applies it or refuses it.
 - The **map is a city map of Calgary**: the Beltline street grid with real names and one-way
   pairs, highways, rivers, the railway, parks and landmarks.
 
-The 103 tests cover A2 Table 10 (T1–T12), the codec checks, operator input and its replay, and
+The 108 tests cover A2 Table 10 (T1–T12), the codec checks, operator input and its replay, and
 the map rendering.
 
 ## Quick start
@@ -38,7 +40,7 @@ the map rendering.
 cd codebase
 scripts/setup.sh                 # one time: JDK 17, Maven, JADE into .tools/ and lib/, then builds
 scripts/run.sh                   # GUI on Calgary's Beltline, 6 plows (see "The GUI" below)
-scripts/run.sh --headless        # console + CSV + SQLite only
+scripts/run.sh --headless --tick-ms 0   # console + CSV + SQLite only, at full speed
 scripts/run.sh --help            # all options
 scripts/experiments.sh           # A2 §12.2 experiment matrix → output/experiments/summary.md
 scripts/replay.sh output/<runId> # independent log replay of one run (T9)
@@ -117,7 +119,8 @@ never reassigned.
 ```bash
 cd codebase
 scripts/run.sh                    # Calgary Beltline, 6 plows; the run starts as soon as the agents are up
-scripts/run.sh --tick-ms 500      # slower clock, more time to act (default 200 ms per tick; slider in the window)
+scripts/run.sh --tick-ms 300      # faster clock (default 1 s per tick; slider in the window: 3 s … full speed)
+scripts/run.sh --inspect plow-2   # open plow-2's property panel at start
 scripts/run.sh --dark             # start in dark mode (toggle in the window)
 scripts/run.sh --network data/sample/district-grid.json --scenario data/sample/storm-6h.json --plows 3
                                   # the 5 x 5 test grid used by the tests and the main experiments
@@ -143,7 +146,11 @@ never changes the results: the run's logic does not depend on wall-clock pacing 
 A modern Swing GUI ([FlatLaf](https://www.formdev.com/flatlaf/) look and feel, Inter font, light
 and dark themes):
 
-- **Top bar:** Pause/Resume, a speed slider, and a ☾ Dark / ☀ Light toggle.
+- **Top bar:** the app mark and run identity on the left; one rounded toolbar on the right with
+  Pause/Resume, a speed slider and a light/dark toggle (sun/moon icon).
+  - The run plays at **1 s per tick** by default, so the six-hour storm takes about six minutes.
+  - The slider goes from 3 s per tick (left) to full speed (right), and its label shows the
+    current pace.
 - **Figure tiles:**
   - simulated time, with run progress;
   - event state;
@@ -153,15 +160,19 @@ and dark themes):
   - hazards: active, under review, resolved, and blocked streets;
   - snow fallen, with the passes created by new snow.
 - **Agents (left):** one card per agent, showing:
-  - its avatar and status ring;
+  - its avatar (a rounded app-style icon in the agent type's colour, with a green / grey / red ✕
+    activity dot);
   - a state chip;
   - ↑ sent / ↓ received counters;
   - its latest detail.
+
+  **Click a card** to select that agent: the card is highlighted and its property panel opens on
+  the right. Right-click a card for quick actions.
 - **Live network tab:** the acquaintance model (A2 Figure 2).
   - Every ACL message flies along its link in one of three tones: ask, answer, or ✕ refuse.
   - Labels name the content: `cfp ExecutePackage`, `propose BidOffered`, `propose PublishAssessment`,
     `accept-proposal HazardDecisionRecorded`, `inform ObservationRecorded`, and so on.
-  - A green ring around each working plow fills as it completes its package's passes.
+  - A slim green bar under each working plow fills as it completes its package's passes.
 - **City map tab:** a street map of Calgary with the agents' state on top.
   - **Base map:**
     - land, parks (Central Memorial, Prince's Island, Fort Calgary, the Zoo) and Stampede Park;
@@ -186,29 +197,57 @@ and dark themes):
     status, holder and passes done. Tick "Show superseded and ended packages" for the full
     history; select a package to draw its route.
   - **Mouse:**
-    - click a street or plow to select it in the operator console;
+    - click a plow to open its property panel, or a street to open the street's panel;
     - right-click for its operator actions;
     - wheel to zoom (from the whole city centre down to single blocks), drag to pan,
       double-click to reset.
 - **Message log tab:** the full ACL message table with filters, and the selected message's
   envelope and FIPA-SL content.
 - **Right column:**
-  - the **Operator console** (see the next section);
+  - the **Agent properties** panel of the selected agent (see the next section);
   - the **Activity** timeline of decisions, each with the deciding agent's avatar.
 
-  Right-click an agent card for what that agent can be asked to do.
+  Clicking an agent node in the *Live network* tab selects that agent too.
 
 `--snapshot out.png` renders the GUI when the run ends and works without a display. It writes
 `out-map.png` (city map), `out.png` (live network) and `out-messages.png` (message log). The
 JADE RMA and Sniffer are available with `--rma` and `--sniffer`.
 
-## Giving input to the agents (operator console)
+## Giving input to the agents (agent property panels)
 
 You take part in the run as the **Operator**, an agent with a human-interface role.
 
+**Selecting an agent.** Select an agent in the list on the left (or click it on the map or in
+the live network). The right-hand panel then shows:
+
+1. **Header:** avatar, name, Gaia role and current state.
+2. **Properties:** what the agent publishes about itself, updated live:
+   - orchestrator: allocation policy, re-plan interval, verification threshold, event, plan
+     revision, plows, operator closures and priorities;
+   - planner: local search, time budget, plans computed, last plan;
+   - hazard monitor: trust weights, clustering window, hazards;
+   - weather: snowfall rate, extra snow scheduled, snow fallen, forecast, open incidents;
+   - a plow: status, position (street and metres in), salt, package, odometers, speed, standby;
+   - operator: directives by outcome.
+3. **Direct *agent*:** buttons, sliders and spinners for exactly what that agent can be asked to
+   do. They start from its current values.
+4. **Command:** type the same input instead, e.g.:
+   - plow: `speed 150%`, `standby on`, `breakdown`, `repair`;
+   - orchestrator: `close 19`, `policy fixed`, `replan`;
+   - weather: `burst 3 10`, `incident 40 collision high`;
+   - monitor and planner: `trust plow 0.7`, `localsearch off`.
+
+   The line under the box lists the commands. Street commands without an edge id use the street
+   selected on the map. Unknown input is explained, not sent.
+5. **Directives:** what was asked of this agent and its answers (✓ applied, ✕ refused).
+
+Clicking a **street** on the map opens a street panel instead: its name, class, passes, blocks
+and hazards, plus the orchestrator's and the weather agent's street actions.
+`--inspect plow-2` opens an agent's panel at start.
+
 **How a directive travels:**
 
-1. Every action in the console, on the map or on an agent card becomes a **directive**.
+1. Every action in a property panel, on the map or on an agent card becomes a **directive**.
 2. The directive is queued for the start of the next tick.
 3. In that tick's OPERATOR phase, the Operator agent sends it as a **FIPA-REQUEST**
    (`OperatorDirective`) to the agent that owns the decision.
@@ -242,10 +281,11 @@ pausing or changing speed still changes nothing.
 
 **Where to act:**
 
-- **Map, click:** a street or a Plow selects it in the console.
-- **Map, right-click:** opens that street's or Plow's actions.
-- **Agent cards, right-click:** opens what that agent can be asked to do.
-- **Console:** has every control: street, weather, fleet and coordination sections.
+- **Agents list, click:** opens the agent's property panel.
+- **Agents list, right-click:** opens a menu of what that agent can be asked to do.
+- **Map, click:** a plow opens its panel; a street opens the street panel.
+- **Map, right-click:** opens that street's or plow's actions.
+- **Live network, click:** an agent node opens its panel.
 
 **Saving and replaying.** Every run that received directives writes
 `output/<runId>/operator-script.json`: each directive, its tick and its answer. Replaying it
@@ -353,8 +393,9 @@ How to read these:
 | T11 | `RepeatabilityTest` | 3 and 6 plows: identical semantic logs with a different wall pacing |
 | T12 | `ScenarioAcceptanceTest` | permanent block → INCOMPLETE with its cause; fresh ice after class 2 has finished; award order checked separately |
 | codec | `SnowOntologyCodecTest`, `ContentChecksTest` | every action and predicate round-trips through SLCodec (including `OperatorDirective` and its INFORM / REFUSE answers); invalid enums, missing slots and unknown references are rejected |
-| operator | `OperatorDirectiveTest`, `OperatorConsoleTest`, `WeatherReplayOperatorTest`, `PlowMachineTest` | 23 directives of every kind on the real platform: each reaches its agent, which applies it or refuses it, and the effect shows in the agent's behaviour. Also: the log still replays; the saved operator script reproduces the run at another pacing; next-tick delivery order; weather overlays applied once; repair and mid-edge speed changes |
+| operator | `OperatorDirectiveTest`, `OperatorConsoleTest`, `CommandParserTest`, `WeatherReplayOperatorTest`, `PlowMachineTest` | 23 directives of every kind on the real platform: each reaches its agent, which applies it or refuses it, and the effect shows in the agent's behaviour. Also: the log still replays; the saved operator script reproduces the run at another pacing; next-tick delivery order; weather overlays applied once; repair and mid-edge speed changes |
 | map | `CityMapRenderTest` | both networks render off-screen with basemap and street names, in both themes and at three zoom levels |
+| icons | `IconSheetRenderTest` | every line icon and every agent avatar (all activities and sizes) paints in both themes; the sheets are written to `target/map-render/icons-*.png` |
 
 ## Outputs
 
@@ -393,7 +434,8 @@ e.g. `sqlite3 output/snowplow.db "select run_id, outcome from simulation_run"`.
 | `hazard.weightOfficial` / `hazard.weightPlow` | 0.9 / 0.8 | noisy-OR source weights |
 | `plow.refillPenaltyM` | 2000 | bid penalty when the Plow must refill first |
 | `protocol.*Millis` | | wall-clock watchdogs for plan, CFP and review replies |
-| `clock.tickWallMillis` | 200 | wall pacing per tick (0 = as fast as possible) |
+| `clock.tickWallMillis` | 1000 | wall pacing per tick: a six-hour storm plays in about six minutes (0 = as fast as possible; `--tick-ms N`) |
+| `ui.inspect` | (empty) | agent whose property panel is open at start (`--inspect AGENT`) |
 | `clock.phaseTimeoutMillis` | 30000 | phase watchdog |
 
 ## Input formats (A2 §10.6)
@@ -485,7 +527,8 @@ codebase/
   src/main/java/ca/ucalgary/seng696/snowplow/
     bootstrap/    Main, RunConfiguration, AgentLauncher, RunContext
     agents/       SnowAgent (common pipeline, directive receiver) + the five agent types + OperatorAgent
-    operator/     Directive, DirectiveKind, DirectiveOutcome, OperatorConsole (queue, scripts)
+    operator/     Directive, DirectiveKind, DirectiveOutcome, OperatorConsole (queue, scripts),
+                  CommandParser (typed commands)
     behaviours/   protocol sessions (Subscribe, Request, Contract Net, Propose, streams),
                   PlowExecutionFSM, tick dispatch
     ontology/     SnowOntology-v1 (BeanOntology), vocabulary, ContentChecks
@@ -500,11 +543,11 @@ codebase/
     simulation/   ClockService, Phase, Quiescence, ScenarioReader, WeatherReplay, ExperimentRunner
     io/           InputLoader, EventLogWriter, SqliteRunStore, MetricsWriter,
                   RouteBoardHistoryWriter, LogReplay
-    monitoring/   ActivityBus + sinks, ObservedMessageQueue, RunStats
+    monitoring/   ActivityBus + sinks, ObservedMessageQueue, RunStats, AgentProperties
     ui/           MonitorPanel, MonitorFrame, Theme, AgentAvatar, AgentCard, AgentNetworkView,
-                  ActivityFeed, KpiTile, DistrictMapView (city map), OperatorPanel (console),
-                  RouteBoardTableModel, WrapLayout
-  src/test/java/…              unit tests and platform integration tests (103)
+                  AgentInspector (agent property panels),
+                  ActivityFeed, KpiTile, DistrictMapView (city map),                   RouteBoardTableModel, WrapLayout
+  src/test/java/…              unit tests and platform integration tests (108)
 ```
 
 ## Gaia model to code
@@ -534,8 +577,14 @@ codebase/
   `Quiescence` until all of these hold:
   - every agent has acknowledged the notice;
   - no agent has pending work;
-  - no freshly delivered message is waiting in a mailbox;
+  - no delivered message is waiting that the receiving agent has not looked at yet;
+  - every agent thread is parked (all its behaviours blocked), so a message already taken from
+    a mailbox has also been handled;
   - deliveries have stopped.
+
+  A message no behaviour wants stops holding the clock shortly after the agent has looked at
+  it, and after 10 s at most. The last two conditions keep runs identical even when the
+  machine is heavily loaded and an agent thread is starved for a while.
 
   Pending work is anything that continues after a behaviour returns: a plan being computed, an
   auction collecting bids, a review awaiting its reply, a Plow with movement left, or a final

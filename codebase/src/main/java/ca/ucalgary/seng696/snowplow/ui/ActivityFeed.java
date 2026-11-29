@@ -183,9 +183,11 @@ final class ActivityFeed extends JComponent implements Scrollable {
         String agent = e.agent();
         if (agent == null || agent.equals("runtime") || agent.equals("clock")) {
             Theme.Palette p = Theme.p();
-            g.setColor(Theme.alpha(p.ink2(), 0.15));
-            g.fill(new Ellipse2D.Double(cx - AVATAR / 2.0, cy - AVATAR / 2.0, AVATAR, AVATAR));
-            Icons.paint(g, Icons.Glyph.CLOCK, cx - 9, cy - 9, 18, p.ink2());
+            g.setColor(Theme.alpha(p.ink2(), p.dark() ? 0.22 : 0.12));
+            g.fill(new java.awt.geom.RoundRectangle2D.Double(cx - AVATAR / 2.0, cy - AVATAR / 2.0, AVATAR, AVATAR,
+                    AVATAR * 0.46, AVATAR * 0.46));
+            Icons.paint(g, e.type() == ActivityType.ERROR ? Icons.Glyph.WARNING : Icons.Glyph.CLOCK, cx - 8, cy - 8, 16,
+                    e.type() == ActivityType.ERROR ? p.critical() : p.ink2());
             return;
         }
         boolean failed = e.summary() != null && e.summary().contains("→ Failed");
