@@ -65,6 +65,14 @@ public final class Main {
             return 0;
         }
         JADE_LOG.setLevel(Level.WARNING);
+        // Start dialog: with the window and no inputs on the command line, let the user choose them.
+        if (cfg.uiEnabled() && !GraphicsEnvironment.isHeadless() && cfg.getBool("ui.startDialog")
+                && !cfg.inputsGiven() && cfg.get("ui.snapshot").isEmpty()) {
+            if (!ca.ucalgary.seng696.snowplow.ui.StartDialog.ask(cfg)) {
+                System.out.println("Start dialog closed: no run.");
+                return 0;
+            }
+        }
 
         InputBundle inputs;
         try {

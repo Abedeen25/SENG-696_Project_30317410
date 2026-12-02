@@ -35,7 +35,7 @@
    "edgeId": 7
   },
   {
-   "tick": 60,
+   "tick": 25,
    "kind": "PRIORITIZE_STREET",
    "edgeId": 30
   },

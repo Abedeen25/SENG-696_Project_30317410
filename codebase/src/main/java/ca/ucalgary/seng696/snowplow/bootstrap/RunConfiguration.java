@@ -5,6 +5,7 @@ import java.io.Reader;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.TreeMap;
@@ -19,6 +20,7 @@ public final class RunConfiguration {
 
     private final Properties props;
     private Integer maxTicks;
+    private boolean inputsGiven;
 
     private RunConfiguration(Properties props) {
         this.props = props;
@@ -43,10 +45,14 @@ public final class RunConfiguration {
         RunConfiguration cfg = load(file);
         for (int i = 0; i < args.length; i++) {
             String a = args[i];
+            if (List.of("--plows", "--network", "--fleet", "--scenario", "--operator", "--config").contains(a)) {
+                cfg.inputsGiven = true;
+            }
             switch (a) {
                 case "--help", "-h" -> { return null; }
                 case "--config" -> i++;
                 case "--headless" -> cfg.set("ui.enabled", "false");
+                case "--no-dialog" -> cfg.set("ui.startDialog", "false");
                 case "--rma" -> cfg.set("jade.rma", "true");
                 case "--sniffer" -> cfg.set("jade.sniffer", "true");
                 case "--verbose" -> {
@@ -64,6 +70,7 @@ public final class RunConfiguration {
                 case "--out" -> cfg.set("output.dir", need(args, ++i, a));
                 case "--snapshot" -> cfg.set("ui.snapshot", need(args, ++i, a));
                 case "--dark" -> cfg.set("ui.theme", "dark");
+                case "--contrast" -> cfg.set("ui.theme", "contrast");
                 case "--inspect" -> cfg.set("ui.inspect", need(args, ++i, a));
                 case "--ticks" -> cfg.maxTicks = Integer.parseInt(need(args, ++i, a));
                 case "--set" -> {
@@ -73,6 +80,7 @@ public final class RunConfiguration {
                         throw new IllegalArgumentException("--set expects key=value, got " + kv);
                     }
                     cfg.set(kv.substring(0, eq), kv.substring(eq + 1));
+                    cfg.inputsGiven |= kv.startsWith("input.") || kv.startsWith("operator.");
                 }
                 default -> throw new IllegalArgumentException("Unknown option: " + a + " (try --help)");
             }
@@ -91,6 +99,7 @@ public final class RunConfiguration {
         return """
                 Usage: scripts/run.sh [options]
                   --headless            no Swing monitor (console + CSV/SQLite only)
+                  --no-dialog           start at once with the configured inputs (no start dialog)
                   --plows 3|6           use data/sample/fleet-<n>.json
                   --network FILE        district network JSON
                   --fleet FILE          fleet configuration JSON
@@ -104,7 +113,8 @@ public final class RunConfiguration {
                   --port N              JADE main-container port (default 1099)
                   --out DIR             output directory (default output)
                   --snapshot FILE.png   render the GUI to PNGs when the run ends (works headless)
-                  --dark                start the GUI in dark mode (toggle in the window)
+                  --dark                start the GUI in dark mode (the theme button cycles light, dark, contrast)
+                  --contrast            start the GUI in high contrast (print, projectors, low vision)
                   --inspect AGENT       open AGENT's property panel at start (e.g. plow-2, weather)
                   --verbose             also print ticks, weather updates and DF/AMS messages
                   --config FILE         properties file (default config/run.properties)
@@ -143,6 +153,9 @@ public final class RunConfiguration {
 
     /** Optional tick cap from --ticks; null means "run to the scenario horizon". */
     public Integer maxTicks() { return maxTicks; }
+
+    /** True when the command line chose inputs (then the start dialog is not shown). */
+    public boolean inputsGiven() { return inputsGiven; }
 
     public boolean uiEnabled() { return getBool("ui.enabled"); }
 

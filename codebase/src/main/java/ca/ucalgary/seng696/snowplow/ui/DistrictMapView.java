@@ -619,7 +619,6 @@ final class DistrictMapView extends JComponent {
     /** Lane state of every network edge: snow-covered, plowed or blocked. */
     private void drawLanes(Graphics2D g, Map<Long, int[]> demand) {
         Set<Long> blocked = world.blockedEdges();
-        Color snow = c.snow();
         for (Road r : roads) {
             for (DirectedEdge e : r.b() == null ? List.of(r.a()) : List.of(r.a(), r.b())) {
                 Line2D l = lane(e);
@@ -636,9 +635,10 @@ final class DistrictMapView extends JComponent {
                 if (d == null || d[0] == 0) {
                     continue;
                 }
-                g.setColor(d[1] == d[0] ? p.good() : snow);
+                g.setColor(d[1] == d[0] ? p.good() : snowShade(world.depthCm(e.edgeId())));
                 g.setStroke(new BasicStroke((float) lw, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
                 g.draw(l);
+                texture(g, l, d[1] == d[0], lw);
             }
         }
         for (Long id : blocked) {
@@ -647,6 +647,36 @@ final class DistrictMapView extends JComponent {
                 cross(g, mid(lane(e)), p.critical());
             }
         }
+    }
+
+    /**
+     * High contrast only: a texture on top of the lane colour so status does not depend on colour
+     * (print, colour-vision deficiency): white dots on plowed lanes, dark dashes on snow-covered ones.
+     */
+    private void texture(Graphics2D g, Line2D l, boolean plowed, double lw) {
+        if (!p.highContrast()) {
+            return;
+        }
+        float w = (float) Math.max(1.2, lw * 0.32);
+        if (plowed) {
+            g.setColor(Color.WHITE);
+            g.setStroke(new BasicStroke(w, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND, 1, new float[]{0.1f, w * 3.2f}, 0));
+        } else {
+            g.setColor(new Color(0x1a1a1a));
+            g.setStroke(new BasicStroke(w, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1, new float[]{w * 2.5f, w * 2.5f}, 0));
+        }
+        g.draw(l);
+    }
+
+    /** Depth above which a lane is drawn in the deepest snow shade. */
+    private static final double DEEP_CM = 8.0;
+
+    /** Sequential single-hue snow shade: pale for a thin layer, deep for heavy snow. */
+    private Color snowShade(double depthCm) {
+        double t = Math.max(0, Math.min(1, depthCm / DEEP_CM));
+        Color thin = p.dark() ? new Color(0x51657c) : new Color(0xc6daee);
+        Color deep = p.dark() ? new Color(0xb9d4f2) : new Color(0x3d6290);
+        return Theme.mix(thin, deep, Math.sqrt(t));
     }
 
     private void drawRoute(Graphics2D g) {
@@ -1101,8 +1131,18 @@ final class DistrictMapView extends JComponent {
             g.fill(new RoundRectangle2D.Double(x, y - 5, 22, 10, 4, 4));
         }, "Park"));
         l.add(null); // line break
-        l.add(new Item(26, (g, x, y) -> line(g, x, y, round(5), c.snow()), "Snow-covered lane (pass outstanding)"));
-        l.add(new Item(26, (g, x, y) -> line(g, x, y, round(5), p.good()), "\u2713 Plowed"));
+        l.add(new Item(54, (g, x, y) -> {
+            for (int i = 0; i < 6; i++) {
+                g.setColor(snowShade(DEEP_CM * i / 5.0));
+                g.setStroke(new BasicStroke(5, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND));
+                g.draw(new Line2D.Double(x + i * 9, y, x + i * 9 + 9, y));
+            }
+            texture(g, new Line2D.Double(x, y, x + 54, y), false, 5);
+        }, "Snow-covered lane, 0 → 8 cm (pass outstanding)"));
+        l.add(new Item(26, (g, x, y) -> {
+            line(g, x, y, round(5), p.good());
+            texture(g, new Line2D.Double(x, y, x + 26, y), true, 5);
+        }, "\u2713 Plowed"));
         l.add(new Item(26, (g, x, y) -> line(g, x, y, new BasicStroke(4, BasicStroke.CAP_BUTT, BasicStroke.JOIN_ROUND, 1,
                 new float[]{6, 4}, 0), p.critical()), "\u2715 Blocked"));
         l.add(new Item(26, (g, x, y) -> line(g, x, y, round(4.5f), p.ask()), "Selected route: plowing"));
@@ -1304,11 +1344,11 @@ final class DistrictMapView extends JComponent {
         boolean inRoute = selected != null && selected.steps().stream().anyMatch(s -> s.edgeId() == e.edgeId());
         Road r = roadOf.get(e.edgeId());
         return String.format("<html><b>%s</b><br>edge %d · %s%s · %s · class %d · %.0f m<br>"
-                        + "%d pass(es) per snowfall · %.0f kg salt per pass<br>passes: %d done of %d%s%s"
+                        + "%d pass(es) per snowfall · %.0f kg salt per pass<br>passes: %d done of %d · snow %.1f cm%s%s"
                         + "<br><i>right-click for operator actions</i></html>",
                 describe(e), e.edgeId(), r == null ? "local" : r.roadClass(), r != null && r.b() != null ? ", two-way"
                         : ", one-way", direction(e), e.basePriority(), e.lengthM(), e.basePasses(), e.saltKgPerPass(),
-                d[1], d[0], world.blockedEdges().contains(e.edgeId()) ? "<br><b>✕ blocked</b>" : "",
+                d[1], d[0], world.depthCm(e.edgeId()), world.blockedEdges().contains(e.edgeId()) ? "<br><b>✕ blocked</b>" : "",
                 inRoute ? "<br>on " + selected.packageId() : "");
     }
 

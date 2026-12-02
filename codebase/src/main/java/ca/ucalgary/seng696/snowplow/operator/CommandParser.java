@@ -35,8 +35,8 @@ public final class CommandParser {
         }
         return switch (agent) {
             case SnowVocabulary.AGENT_WEATHER -> List.of("burst 3 10", "rate 1.5", "stop", "normal",
-                    "incident [edge] collision high", "hide [edge] ice", "clear [edge]");
-            case SnowVocabulary.AGENT_ORCHESTRATOR -> List.of("close [edge]", "reopen [edge]", "priority [edge]",
+                    "incident [street] collision high", "hide [street] ice", "clear [street]");
+            case SnowVocabulary.AGENT_ORCHESTRATOR -> List.of("close [street]", "reopen [street]", "priority [street]",
                     "policy adaptive|fixed", "replan", "interval 5", "threshold 0.6");
             case SnowVocabulary.AGENT_PLANNER -> List.of("localsearch on|off");
             case SnowVocabulary.AGENT_HAZARD_MONITOR -> List.of("trust official 0.9", "trust plow 0.8");
@@ -51,6 +51,39 @@ public final class CommandParser {
      * @param selectedEdge street selected on the map, used when a street command gives no edge
      */
     public static Result parse(String agent, String text, Long selectedEdge) {
+        return parse(agent, text, selectedEdge, null);
+    }
+
+    /**
+     * As {@link #parse(String, String, Long)}, with street names: "close 17 Ave at 8 St",
+     * "incident 8 St between 13 Ave and 12 Ave collision high". An optional prefix
+     * "@150" (or "at tick 150") schedules the directive for that tick instead of the next one.
+     */
+    public static Result parse(String agent, String text, Long selectedEdge, StreetNames names) {
+        STREETS.set(names);
+        try {
+            return parseScheduled(agent, text, selectedEdge);
+        } finally {
+            STREETS.remove();
+        }
+    }
+
+    private static final ThreadLocal<StreetNames> STREETS = new ThreadLocal<>();
+
+    private static Result parseScheduled(String agent, String text, Long selectedEdge) {
+        String t = text.trim();
+        Integer tick = null;
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("^(?:@\\s*|at\\s+tick\\s+)(\\d+)\\s*:?\\s+(.*)$",
+                java.util.regex.Pattern.CASE_INSENSITIVE).matcher(t);
+        if (m.matches()) {
+            tick = Integer.parseInt(m.group(1));
+            t = m.group(2);
+        }
+        Result r = parseNow(agent, t, selectedEdge);
+        return tick == null || r.directive() == null ? r : Result.ok(r.directive().at(tick));
+    }
+
+    private static Result parseNow(String agent, String text, Long selectedEdge) {
         List<String> t = new ArrayList<>(Arrays.asList(text.trim().toLowerCase(Locale.ROOT).split("\\s+")));
         t.removeIf(String::isEmpty);
         if (t.isEmpty()) {
@@ -138,8 +171,16 @@ public final class CommandParser {
 
     // ---- arguments ------------------------------------------------------------------------------
 
-    /** Leading edge id, or the selected street. Consumes the id from {@code t}. */
+    /** Leading edge id, a street phrase, or the selected street. Consumes what it used from {@code t}. */
     private static long edge(List<String> t, Long selected) {
+        StreetNames names = STREETS.get();
+        if (names != null && (t.contains("at") || t.contains("between"))) { // "17 ave at 8 st": a street, not edge 17
+            StreetNames.Match match = names.resolve(t);
+            if (match != null) {
+                t.subList(0, match.consumed()).clear();
+                return match.edgeId();
+            }
+        }
         if (!t.isEmpty() && t.get(0).matches("(edge|e)?\\d+")) {
             return Long.parseLong(t.remove(0).replaceAll("\\D", ""));
         }
@@ -148,7 +189,7 @@ public final class CommandParser {
             return Long.parseLong(t.remove(0));
         }
         if (selected == null) {
-            throw new IllegalArgumentException("give an edge id or select a street on the map");
+            throw new IllegalArgumentException("give an edge id, a street such as '17 ave at 8 st', or select a street on the map");
         }
         return selected;
     }

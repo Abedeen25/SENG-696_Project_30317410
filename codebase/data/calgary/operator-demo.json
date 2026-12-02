@@ -1,0 +1,62 @@
+{
+ "formatVersion": 1,
+ "description": "Operator demonstration on the Calgary Beltline (data/calgary/storm-6h.json, 6 plows): a street closure, an official collision report, a breakdown and its repair, a priority-1 street, a snow burst and a policy switch with its undo.",
+ "directives": [
+  {
+   "tick": 60,
+   "kind": "CLOSE_STREET",
+   "edgeId": 245,
+   "note": "close 4 St SW between 13 and 12 Ave"
+  },
+  {
+   "tick": 70,
+   "kind": "REPORT_INCIDENT",
+   "edgeId": 9,
+   "category": "COLLISION",
+   "severity": "HIGH",
+   "note": "collision on 10 Ave SW at 8 St"
+  },
+  {
+   "tick": 75,
+   "kind": "BREAKDOWN",
+   "plowId": 3
+  },
+  {
+   "tick": 80,
+   "kind": "PRIORITIZE_STREET",
+   "edgeId": 147,
+   "note": "14 St SW becomes class 1"
+  },
+  {
+   "tick": 90,
+   "kind": "SNOW_BURST",
+   "amount": 2.0,
+   "ticks": 10
+  },
+  {
+   "tick": 95,
+   "kind": "REPAIR",
+   "plowId": 3
+  },
+  {
+   "tick": 130,
+   "kind": "REOPEN_STREET",
+   "edgeId": 245
+  },
+  {
+   "tick": 140,
+   "kind": "CLEAR_STREET",
+   "edgeId": 9
+  },
+  {
+   "tick": 150,
+   "kind": "SET_POLICY",
+   "value": "fixed"
+  },
+  {
+   "tick": 170,
+   "kind": "SET_POLICY",
+   "value": "adaptive"
+  }
+ ]
+}

@@ -37,8 +37,17 @@ public final class Theme {
             Color good,         // status good: serviced, done
             Color warning,      // status warning
             Color critical,     // status critical: failed, blocked, refusals
-            Color halo) {       // text halo over the map
+            Color halo,         // text halo over the map
+            boolean highContrast) { // stronger ink and borders, textured status on the map
+
+        Palette(boolean dark, Color surface, Color plane, Color ink, Color ink2, Color axis, Color hairline, Color ask,
+                Color answer, Color good, Color warning, Color critical, Color halo) {
+            this(dark, surface, plane, ink, ink2, axis, hairline, ask, answer, good, warning, critical, halo, false);
+        }
     }
+
+    /** The three themes, in the order the theme button cycles through them. */
+    public enum Mode { LIGHT, DARK, CONTRAST }
 
     public static final Palette LIGHT = new Palette(false,
             Color.WHITE, new Color(0xf3f4f6), new Color(0x111827), new Color(0x6b7280),
@@ -50,7 +59,17 @@ public final class Theme {
             new Color(0x4b5563), new Color(0x2a2e36), new Color(0x3b82f6), new Color(0x14b8a6),
             new Color(0x22c55e), new Color(0xfbbf24), new Color(0xef4444), new Color(24, 26, 31, 225));
 
+    /**
+     * High contrast (light): black text, strong borders and darker status colours that keep at
+     * least 4.5:1 against white, for projectors, print and low vision. Map lanes add textures.
+     */
+    public static final Palette CONTRAST = new Palette(false,
+            Color.WHITE, Color.WHITE, Color.BLACK, new Color(0x262626), new Color(0x4d4d4d), new Color(0x4d4d4d),
+            new Color(0x0037b3), new Color(0x00665a), new Color(0x0a6b1f), new Color(0x8a5300), new Color(0xb00020),
+            new Color(255, 255, 255, 245), true);
+
     private static volatile Palette current = LIGHT;
+    private static volatile Mode mode = Mode.LIGHT;
     private static final List<Runnable> listeners = new CopyOnWriteArrayList<>();
     private static boolean fontsInstalled;
 
@@ -65,6 +84,32 @@ public final class Theme {
         return current.dark();
     }
 
+    public static Mode mode() {
+        return mode;
+    }
+
+    /** Switches theme and refreshes every open window. EDT only. */
+    public static void setMode(Mode m) {
+        mode = m;
+        apply(m);
+        for (Window w : Window.getWindows()) {
+            SwingUtilities.updateComponentTreeUI(w);
+        }
+        listeners.forEach(Runnable::run);
+    }
+
+    /** "light", "dark" or "contrast" (anything else: light). */
+    public static Mode parse(String s) {
+        if (s == null) {
+            return Mode.LIGHT;
+        }
+        return switch (s.trim().toLowerCase(java.util.Locale.ROOT)) {
+            case "dark" -> Mode.DARK;
+            case "contrast", "high-contrast", "highcontrast" -> Mode.CONTRAST;
+            default -> Mode.LIGHT;
+        };
+    }
+
     /** Installs FlatLaf (light) and the Inter font. Safe without a display. */
     public static void install() {
         if (!fontsInstalled) {
@@ -76,24 +121,25 @@ public final class Theme {
             }
             fontsInstalled = true;
         }
-        apply(false);
+        apply(mode);
     }
 
     /** Switches light/dark and refreshes every open window. EDT only. */
     public static void setDark(boolean dark) {
-        apply(dark);
-        for (Window w : Window.getWindows()) {
-            SwingUtilities.updateComponentTreeUI(w);
-        }
-        listeners.forEach(Runnable::run);
+        setMode(dark ? Mode.DARK : Mode.LIGHT);
     }
 
     public static void onChange(Runnable r) {
         listeners.add(r);
     }
 
-    private static void apply(boolean dark) {
-        current = dark ? DARK : LIGHT;
+    private static void apply(Mode m) {
+        boolean dark = m == Mode.DARK;
+        current = switch (m) {
+            case DARK -> DARK;
+            case CONTRAST -> CONTRAST;
+            default -> LIGHT;
+        };
         // accent and neutral steps for every standard Swing component
         java.util.Map<String, String> extra = new java.util.HashMap<>();
         extra.put("@accentColor", hex(current.ask()));
@@ -154,6 +200,17 @@ public final class Theme {
         UIManager.put("Slider.thumbSize", new java.awt.Dimension(14, 14));
         UIManager.put("ToolTip.border", javax.swing.BorderFactory.createEmptyBorder(6, 8, 6, 8));
         UIManager.put("Panel.background", current.plane());
+        if (current.highContrast()) {
+            UIManager.put("Component.focusWidth", 2);
+            UIManager.put("Component.borderColor", Color.BLACK);
+            UIManager.put("Button.borderColor", Color.BLACK);
+            UIManager.put("Table.gridColor", new Color(0x808080));
+            UIManager.put("Label.foreground", Color.BLACK);
+            UIManager.put("TabbedPane.foreground", Color.BLACK);
+            UIManager.put("TabbedPane.underlineColor", Color.BLACK);
+            UIManager.put("TabbedPane.tabSelectionHeight", 3);
+            UIManager.put("ScrollPane.border", javax.swing.BorderFactory.createLineBorder(Color.BLACK));
+        }
     }
 
     private static String hex(Color c) {

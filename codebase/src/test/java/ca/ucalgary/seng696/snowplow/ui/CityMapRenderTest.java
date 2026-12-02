@@ -33,12 +33,15 @@ class CityMapRenderTest {
             assertFalse(in.network().basemap().isEmpty(), n[0] + " has a basemap");
             assertTrue(in.network().street(1).name() != null, n[0] + " has street names");
             World world = new World(in);
-            for (boolean dark : new boolean[]{false, true}) {
-                for (double zoom : new double[]{1.0, 0.45, 3.0}) {
+            world.openEvent("event-01", 0);       // lanes show snow, shaded by depth
+            world.addSnow(4.0, 2.0, 1);
+            for (Theme.Mode mode : Theme.Mode.values()) {
+                boolean dark = mode == Theme.Mode.DARK;
+                for (double zoom : mode == Theme.Mode.CONTRAST ? new double[]{1.0} : new double[]{1.0, 0.45, 3.0}) {
                     BufferedImage img = new BufferedImage(1100, 760, BufferedImage.TYPE_INT_RGB);
                     SwingUtilities.invokeAndWait(() -> {
                         Theme.install();
-                        Theme.setDark(dark);
+                        Theme.setMode(mode);
                         DistrictMapView map = new DistrictMapView(in.network(), world);
                         map.setSize(1100, 760);
                         map.setZoom(zoom);
@@ -46,7 +49,7 @@ class CityMapRenderTest {
                         map.paint(g);
                         g.dispose();
                     });
-                    ImageIO.write(img, "png", out.resolve(n[0] + (dark ? "-dark" : "-light") + "-z" + zoom + ".png").toFile());
+                    ImageIO.write(img, "png", out.resolve(n[0] + ("-" + mode.name().toLowerCase()) + "-z" + zoom + ".png").toFile());
                 }
             }
         }

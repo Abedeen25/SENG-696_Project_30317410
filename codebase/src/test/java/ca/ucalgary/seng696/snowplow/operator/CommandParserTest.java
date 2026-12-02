@@ -74,4 +74,39 @@ class CommandParserTest {
         assertTrue(CommandParser.parse("plow-1", "speed fast", null).error().contains("not a number"));
         assertNotNull(CommandParser.parse("planner", "", null).error());
     }
+
+    @Test
+    void streetNamesAndScheduledTicks() throws Exception {
+        ca.ucalgary.seng696.snowplow.domain.StreetNetwork net = ca.ucalgary.seng696.snowplow.io.InputLoader.load(
+                java.nio.file.Path.of("data/calgary/beltline-district.json"), java.nio.file.Path.of("data/sample/fleet-6.json"),
+                java.nio.file.Path.of("data/calgary/storm-6h.json")).network();
+        StreetNames names = new StreetNames(net);
+
+        Directive close = CommandParser.parse("orchestrator", "close 17 Ave at 8 St", null, names).directive();
+        assertNotNull(close);
+        var e = net.edge(close.edgeId());
+        assertEquals("17 Avenue SW", net.street(e.edgeId()).name());
+        assertTrue(names.resolve(java.util.List.of("17", "ave", "at", "8", "st")).description().contains("8 Street SW →"),
+                "the block that starts at 8 St");
+
+        Directive between = CommandParser.parse("weather", "incident 8 street between 13 avenue and 12 avenue stall high",
+                null, names).directive();
+        assertNotNull(between);
+        var b = net.edge(between.edgeId());
+        assertEquals("8 Street SW", net.street(b.edgeId()).name());
+        assertEquals("STALLED_VEHICLE", between.category());
+        assertEquals("HIGH", between.severity());
+
+        assertNotNull(CommandParser.parse("orchestrator", "close macleod at 12 ave", null, names).directive(),
+                "a unique first word is enough");
+        assertTrue(CommandParser.parse("orchestrator", "close 99 ave at 8 st", null, names).error().contains("no street"));
+        assertTrue(CommandParser.parse("orchestrator", "close 17 ave at 30 st", null, names).error().contains("does not meet")
+                || CommandParser.parse("orchestrator", "close 17 ave at 30 st", null, names).error().contains("cross street"));
+
+        Directive later = CommandParser.parse("plow-2", "@150 speed 50%", null, names).directive();
+        assertEquals(150, later.tick());
+        assertEquals(0.5, later.amount(), 1e-9);
+        assertEquals(200, CommandParser.parse("weather", "at tick 200 stop", null, names).directive().tick());
+        assertEquals(-1, CommandParser.parse("weather", "stop", null, names).directive().tick(), "default: the next tick");
+    }
 }

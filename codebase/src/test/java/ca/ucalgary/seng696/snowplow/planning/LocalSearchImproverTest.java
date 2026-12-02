@@ -64,4 +64,45 @@ class LocalSearchImproverTest {
         w.openEvent("event-01", 0);
         check(in, w.freezeSnapshot(1, 0));
     }
+
+    /** Moves between packages: same passes overall, classes kept, one load each, never longer, valid. */
+    private static double[] interPackage(InputBundle in, WorldSnapshot snap) {
+        PlanResult greedy = new GreedyPackageBuilder(in.network()).build(snap, new PlanningDeadline(5));
+        List<RoutePackage> intra = new LocalSearchImprover(in.network()).improve(greedy.packages(), Set.of(),
+                new PlanningDeadline(5));
+        List<RoutePackage> inter = new LocalSearchImprover(in.network()).improve(greedy.packages(), Set.of(),
+                new PlanningDeadline(5), in.fleet().capacityKg());
+        assertEquals(greedy.packages().size(), inter.size(), "no package appears or disappears");
+        java.util.Map<String, Integer> classOf = new java.util.HashMap<>();
+        greedy.packages().forEach(p -> demands(p).forEach(d -> classOf.put(d, p.priority())));
+        Set<String> all = new java.util.HashSet<>();
+        for (RoutePackage p : inter) {
+            assertTrue(p.saltRequiredKg() <= in.fleet().capacityKg() + 1e-9, p.packageId() + " fits one load");
+            assertTrue(demands(p).size() >= 1, p.packageId() + " keeps at least one pass");
+            for (String d : demands(p)) {
+                assertEquals(classOf.get(d), p.priority(), d + " stays in its class");
+                assertTrue(all.add(d), d + " is in one package only");
+            }
+        }
+        assertEquals(classOf.keySet(), all, "every pass is still planned");
+        ValidationReport rep = new IndependentPlanValidator(in.network()).validate(snap, inter, greedy.deferredDemandIds());
+        assertEquals(ValidationReport.Status.PASS, rep.status(), rep.violations().toString());
+        double intraM = intra.stream().mapToDouble(RoutePackage::distanceM).sum();
+        double interM = inter.stream().mapToDouble(RoutePackage::distanceM).sum();
+        assertTrue(interM <= intraM + 1e-6, "moves between packages never lengthen the plan");
+        return new double[]{intraM, interM};
+    }
+
+    @Test
+    void movesBetweenPackagesShortenThePlanAndStayValid() throws Exception {
+        InputBundle grid = PlanningFixtures.sample();
+        double[] g = interPackage(grid, PlanningFixtures.sampleSnapshot(grid));
+        InputBundle belt = InputLoader.load(Path.of("data/calgary/beltline-district.json"),
+                Path.of("data/sample/fleet-3.json"), Path.of("data/calgary/storm-6h.json"));
+        ca.ucalgary.seng696.snowplow.environment.World w = new ca.ucalgary.seng696.snowplow.environment.World(belt);
+        w.openEvent("event-01", 0);
+        double[] b = interPackage(belt, w.freezeSnapshot(1, 0));
+        System.out.printf("inter-package local search: grid %.0f → %.0f m, Beltline %.0f → %.0f m%n", g[0], g[1], b[0], b[1]);
+        assertTrue(g[1] < g[0] - 1 || b[1] < b[0] - 1, "moving passes between packages shortens at least one plan");
+    }
 }

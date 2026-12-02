@@ -126,8 +126,8 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         try {
             SwingUtilities.invokeAndWait(() -> {
                 Theme.install();
-                if ("dark".equalsIgnoreCase(ctx.config().get("ui.theme"))) {
-                    Theme.setDark(true);
+                if (Theme.parse(ctx.config().get("ui.theme")) != Theme.Mode.LIGHT) {
+                    Theme.setMode(Theme.parse(ctx.config().get("ui.theme")));
                 }
                 holder[0] = new MonitorPanel(ctx, runDir);
             });
@@ -388,13 +388,23 @@ public final class MonitorPanel extends JPanel implements ActivitySink {
         JLabel speedLabel = new JLabel(Icons.icon(Icons.Glyph.GAUGE, 16, () -> Theme.p().ink2()));
         speedLabel.setToolTipText("Simulation speed");
 
-        JButton themeButton = new JButton(Icons.icon(Theme.isDark() ? Icons.Glyph.SUN : Icons.Glyph.MOON, 16));
+        // cycles light → dark → high contrast; the icon shows the theme you get next
+        JButton themeButton = new JButton();
         themeButton.putClientProperty("JButton.buttonType", "toolBarButton");
-        themeButton.setToolTipText(Theme.isDark() ? "Light theme" : "Dark theme");
+        Runnable themeLook = () -> {
+            Theme.Mode next = Theme.Mode.values()[(Theme.mode().ordinal() + 1) % Theme.Mode.values().length];
+            themeButton.setIcon(Icons.icon(switch (next) {
+                case LIGHT -> Icons.Glyph.SUN;
+                case DARK -> Icons.Glyph.MOON;
+                case CONTRAST -> Icons.Glyph.CONTRAST;
+            }, 16));
+            themeButton.setToolTipText("Theme: " + Theme.mode().name().toLowerCase() + " · click for "
+                    + (next == Theme.Mode.CONTRAST ? "high contrast" : next.name().toLowerCase()));
+        };
+        themeLook.run();
         themeButton.addActionListener(e -> {
-            Theme.setDark(!Theme.isDark());
-            themeButton.setIcon(Icons.icon(Theme.isDark() ? Icons.Glyph.SUN : Icons.Glyph.MOON, 16));
-            themeButton.setToolTipText(Theme.isDark() ? "Light theme" : "Dark theme");
+            Theme.setMode(Theme.Mode.values()[(Theme.mode().ordinal() + 1) % Theme.Mode.values().length]);
+            themeLook.run();
         });
 
         // the controls sit together in one rounded toolbar

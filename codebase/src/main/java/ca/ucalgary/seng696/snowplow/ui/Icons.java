@@ -25,7 +25,7 @@ final class Icons {
         CLOCK, FLAG, CHECK, ROUTE, SNOW, FLEET, WARNING, MAP, NETWORK, LIST, ACTIVITY, SLIDERS,
         // controls
         PLAY, PAUSE, SUN, MOON, GAUGE, SEND, TERMINAL, REFRESH, PLUS, X, CHECKMARK, BAN, ARROW_UP,
-        EYE_OFF, WRENCH, LOG_OUT, HELP, MINUS, HOME,
+        EYE_OFF, WRENCH, LOG_OUT, HELP, MINUS, HOME, CONTRAST,
         // agents
         HUB, PIN, RADAR, CLOUD_SNOW, PLOW, HEADSET
     }
@@ -313,6 +313,14 @@ final class Icons {
                 q.curveTo(14.8, 11.5, 12, 11.8, 12, 13.8);
                 g.draw(q);
                 dot(g, 12, 17, 1.2);
+            }
+            case CONTRAST -> {
+                circle(g, 12, 12, 9.5);
+                Path2D half = new Path2D.Double();
+                half.moveTo(12, 2.5);
+                half.append(new Arc2D.Double(2.5, 2.5, 19, 19, 90, -180, Arc2D.OPEN), true);
+                half.closePath();
+                g.fill(half);
             }
             case HOME -> {
                 g.draw(path(3, 10.5, 12, 3.5, 21, 10.5, 21, 20.5, 3, 20.5, 3, 10.5));

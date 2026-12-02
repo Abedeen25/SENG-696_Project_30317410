@@ -93,6 +93,12 @@ final class AgentInspector extends JPanel {
     private final JPanel props = new JPanel(new GridBagLayout());
     private final Header header = new Header();
     private final JLabel feedback = new JLabel(" ");
+    private final JComboBox<String> when = new JComboBox<>(new String[]{"Next tick", "At tick"});
+    private final JSpinner atTick = new JSpinner(new SpinnerNumberModel(10, 0, 100_000, 1));
+    private final JPanel deliverRow;
+    private final JButton cancelButton = new JButton("Cancel");
+    private final JButton undoButton = new JButton("Undo");
+    private final ca.ucalgary.seng696.snowplow.operator.StreetNames streetNames;
     private final List<JComponent> controls = new ArrayList<>();
     private final DirectiveTable log = new DirectiveTable();
     private final JTable logTable = new JTable(log);
@@ -101,6 +107,17 @@ final class AgentInspector extends JPanel {
 
     AgentInspector(RunContext ctx, DistrictMapView map, Function<String, String> stateOf) {
         super(new BorderLayout(0, 8));
+        this.streetNames = new ca.ucalgary.seng696.snowplow.operator.StreetNames(ctx.world().network());
+        when.setToolTipText("deliver what you ask at the start of the next tick, or at a tick you choose");
+        atTick.setToolTipText("tick at whose start the directive is delivered");
+        atTick.setEnabled(false);
+        when.addActionListener(e -> {
+            atTick.setEnabled(when.getSelectedIndex() == 1 && !ctx.operator().isClosed());
+            if (when.getSelectedIndex() == 1 && ((Number) atTick.getValue()).intValue() <= ctx.clock().currentTick()) {
+                atTick.setValue(Math.max(0, ctx.clock().currentTick()) + 10);
+            }
+        });
+        this.deliverRow = row(small("Deliver"), when, atTick);
         this.ctx = ctx;
         this.console = ctx.operator();
         this.map = map;
@@ -131,7 +148,8 @@ final class AgentInspector extends JPanel {
         logTitle.setFont(Theme.font(Font.BOLD, 10.5f));
         logPanel.add(logTitle, BorderLayout.NORTH);
         logPanel.add(logScroll, BorderLayout.CENTER);
-        logPanel.setPreferredSize(new Dimension(340, 170));
+        logPanel.add(logActions(), BorderLayout.SOUTH);
+        logPanel.setPreferredSize(new Dimension(340, 200));
 
         add(scroll, BorderLayout.CENTER);
         add(logPanel, BorderLayout.SOUTH);
@@ -235,7 +253,77 @@ final class AgentInspector extends JPanel {
         controls.clear();
         column.add(header);
         column.add(Box.createVerticalStrut(4));
+        if (agent != null || street != null) {
+            column.add(deliverRow);
+            controls.add(when);
+        }
         feedback.setText(" ");
+    }
+
+    /** Cancel (queued) and Undo (applied) for the directive selected in the log. */
+    private JComponent logActions() {
+        for (JButton b : new JButton[]{cancelButton, undoButton}) {
+            b.putClientProperty("JButton.buttonType", "roundRect");
+            b.setFont(Theme.font(Font.PLAIN, 12f));
+            b.setMargin(new Insets(2, 8, 2, 8));
+            b.setEnabled(false);
+        }
+        cancelButton.setIcon(Icons.icon(Icons.Glyph.X, 14));
+        cancelButton.setToolTipText("withdraw the selected directive before it is delivered");
+        undoButton.setIcon(Icons.icon(Icons.Glyph.REFRESH, 14));
+        undoButton.setToolTipText("send a directive that reverses the selected one");
+        cancelButton.addActionListener(e -> {
+            OperatorConsole.Entry en = selectedEntry();
+            if (en != null && console.cancel(en.directive().id())) {
+                feedback.setForeground(Theme.p().ink());
+                feedback.setText("<html><body style='width: 260px'>" + en.directive().directiveId() + " cancelled before delivery</body></html>");
+            }
+        });
+        undoButton.addActionListener(e -> {
+            OperatorConsole.Entry en = selectedEntry();
+            if (en == null) {
+                return;
+            }
+            ca.ucalgary.seng696.snowplow.operator.Undo.Plan plan = ca.ucalgary.seng696.snowplow.operator.Undo.of(en,
+                    console.entries(), defaults());
+            if (plan.possible()) {
+                submit(plan.inverse());
+            } else {
+                feedback.setForeground(Theme.p().critical());
+                feedback.setText("<html><body style='width: 260px'>✕ cannot undo " + en.directive().directiveId() + ": "
+                        + esc(plan.reason()) + "</body></html>");
+            }
+        });
+        logTable.getSelectionModel().addListSelectionListener(e -> updateLogActions());
+        JPanel p = new JPanel(new FlowLayout(FlowLayout.RIGHT, 6, 2));
+        p.setOpaque(false);
+        p.add(cancelButton);
+        p.add(undoButton);
+        return p;
+    }
+
+    private OperatorConsole.Entry selectedEntry() {
+        int r = logTable.getSelectedRow();
+        return r < 0 || r >= log.getRowCount() ? null : (OperatorConsole.Entry) log.getValueAt(r, 3);
+    }
+
+    private void updateLogActions() {
+        OperatorConsole.Entry en = selectedEntry();
+        boolean open = !console.isClosed();
+        cancelButton.setEnabled(open && en != null && en.status() == OperatorConsole.Status.QUEUED);
+        undoButton.setEnabled(open && en != null && en.status() == OperatorConsole.Status.APPLIED);
+    }
+
+    /** Configured values an undo returns to when nothing was set before. */
+    private Map<String, Double> defaults() {
+        Map<String, Double> m = new java.util.HashMap<>();
+        m.put("speed", 1.0);
+        m.put("snowRate", 1.0);
+        m.put("trustOfficial", ctx.config().getDouble("hazard.weightOfficial"));
+        m.put("trustPlow", ctx.config().getDouble("hazard.weightPlow"));
+        m.put("verify", ctx.config().getDouble("hazard.verifyConfidence"));
+        m.put("interval", (double) ctx.config().getInt("planning.replanIntervalTicks"));
+        return m;
     }
 
     private void finish() {
@@ -376,7 +464,8 @@ final class AgentInspector extends JPanel {
         field.putClientProperty("JTextField.leadingIcon", Icons.icon(Icons.Glyph.TERMINAL, 14, () -> Theme.p().ink2()));
         JButton send = button(Icons.Glyph.SEND, "Send", "send the command to " + name, () -> { });
         Runnable go = () -> {
-            CommandParser.Result r = CommandParser.parse(name, field.getText(), street == null ? null : street.edgeId());
+            CommandParser.Result r = CommandParser.parse(name, field.getText(), street == null ? null : street.edgeId(),
+                    streetNames);
             if (r.error() != null) {
                 feedback.setForeground(Theme.p().critical());
                 feedback.setText("<html><body style='width: 260px'>✕ " + r.error() + "</body></html>");
@@ -401,7 +490,9 @@ final class AgentInspector extends JPanel {
         p.add(Box.createVerticalStrut(3));
         p.add(text("Try: " + String.join("  ·  ", CommandParser.help(name))
                 + (name.equals(SnowVocabulary.AGENT_WEATHER) || name.equals(SnowVocabulary.AGENT_ORCHESTRATOR)
-                ? "  (no edge: the street selected on the map)" : "")));
+                ? ". A street is an edge id, words such as '17 ave at 8 st' or '8 st between 13 ave and 12 ave',"
+                + " or, left out, the street selected on the map" : "")
+                + ". Prefix @tick to schedule, e.g. '@150 " + CommandParser.help(name).get(0) + "'."));
         return p;
     }
 
@@ -499,6 +590,7 @@ final class AgentInspector extends JPanel {
             }
         }
         rows.put("Passes", total == 0 ? "none yet (no snow event)" : done + " done of " + total);
+        rows.put("Snow depth", String.format(Locale.ROOT, "%.1f cm on the lane", ctx.world().depthCm(e.edgeId())));
         rows.put("Blocked", ctx.world().blockedEdges().contains(e.edgeId()) ? "✕ yes" : "no");
         rows.put("Priority 1 override", ctx.world().priorityOneEdges().contains(e.edgeId()) ? "yes" : "no");
         List<String> hz = new ArrayList<>();
@@ -531,6 +623,9 @@ final class AgentInspector extends JPanel {
     // ---- actions ------------------------------------------------------------------------------------------
 
     private void submit(Directive draft) {
+        if (draft.tick() < 0 && when.getSelectedIndex() == 1) {
+            draft = draft.at(((Number) atTick.getValue()).intValue());
+        }
         Directive d = console.submit(draft);
         if (d == null) {
             feedback.setForeground(Theme.p().critical());
@@ -716,11 +811,19 @@ final class AgentInspector extends JPanel {
 
     private void refreshLog() {
         List<OperatorConsole.Entry> all = console.entries();
+        OperatorConsole.Entry keep = selectedEntry();
         log.set(all.stream().filter(e -> logFilter.test(e.directive())).toList());
         int last = log.getRowCount() - 1;
-        if (last >= 0) {
+        if (keep != null) { // keep the selected directive selected while its status changes
+            for (int r = 0; r <= last; r++) {
+                if (((OperatorConsole.Entry) log.getValueAt(r, 3)).directive().id() == keep.directive().id()) {
+                    logTable.setRowSelectionInterval(r, r);
+                }
+            }
+        } else if (last >= 0) {
             logTable.scrollRectToVisible(logTable.getCellRect(last, 0, true));
         }
+        updateLogActions();
         if (agent != null && agent.equals(SnowVocabulary.AGENT_OPERATOR)) {
             refreshProperties();
         }
@@ -786,6 +889,7 @@ final class AgentInspector extends JPanel {
                 case APPLIED -> "✓ ";
                 case REFUSED, FAILED -> "✕ ";
                 case QUEUED -> "… ";
+                case CANCELLED -> "– ";
                 case SENT -> "→ ";
             };
             Component c = super.getTableCellRendererComponent(table, mark + e.result(), isSelected, hasFocus, row, column);

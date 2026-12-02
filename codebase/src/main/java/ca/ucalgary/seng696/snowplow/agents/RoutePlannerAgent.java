@@ -86,7 +86,7 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
             return DirectiveOutcome.refused("local search is already " + (on ? "on" : "off"));
         }
         localSearch = on;
-        property("Local search", on ? "on (2-opt + relocate)" : "off (greedy construction only)");
+        property("Local search", on ? "on (2-opt, relocate, between packages)" : "off (greedy construction only)");
         return DirectiveOutcome.applied("local search " + (on ? "on: plans are improved by 2-opt and relocate moves"
                 : "off: plans are the greedy construction") + " from the next request");
     }
@@ -94,7 +94,7 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
     @Override
     protected void onSetup() {
         localSearch = ctx.config().getBool("planning.localSearch");
-        property("Local search", localSearch ? "on (2-opt + relocate)" : "off (greedy construction only)");
+        property("Local search", localSearch ? "on (2-opt, relocate, between packages)" : "off (greedy construction only)");
         property("Time budget", ctx.config().getInt("planning.timeLimitSeconds") + " s per plan");
         property("Plans computed", 0);
         property("Last plan", "none yet");
@@ -142,7 +142,8 @@ public class RoutePlannerAgent extends SnowAgent implements PlanRequestResponder
             double greedy = r.packages().stream().mapToDouble(RoutePackage::distanceM).sum();
             if (!r.failed() && improve) {
                 try {
-                    r = new PlanResult(r.planId(), improver.improve(r.packages(), snapshot.blockedEdgeIds(), deadline),
+                    r = new PlanResult(r.planId(), improver.improve(r.packages(), snapshot.blockedEdgeIds(), deadline,
+                            ctx.inputs().fleet().capacityKg()),
                             r.deferredDemandIds(), null, List.of());
                 } catch (PlanningDeadline.Expired e) {
                     // keep the greedy packages: improvement is optional

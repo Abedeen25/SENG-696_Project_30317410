@@ -41,11 +41,13 @@ class OperatorDirectiveTest {
         assertTrue(r.has("hazard-monitor", "official clearance of op-dir-013"));
         assertTrue(r.has("hazard-monitor", "ICE from plow-", "on edge 50"), "the hidden ice was sensed by a Plow");
 
-        // Orchestrator: closure → repair; reopening; priority promotion → revocation; policy switch; re-plan
+        // Orchestrator: closure → repair; reopening; priority promotion → repair and re-award; policy switch; re-plan
         assertTrue(r.has("orchestrator", "operator dir-006: closed edge(s) [7, 8]"));
         assertTrue(r.has("orchestrator", "repair transaction at tick 50: closure-dir-006-e7"));
         assertTrue(r.has("orchestrator", "operator dir-015: reopened edge(s) [7, 8]"));
-        assertTrue(r.has("orchestrator", "because of priority-dir-007-e30"));
+        assertTrue(r.has("orchestrator", "operator dir-007:", "unfinished pass(es) promoted"));
+        assertTrue(r.has("orchestrator", "repair transaction at tick 25: priority-dir-007-e30"));
+        assertTrue(r.has("orchestrator", "recovery of priority-dir-007-e30 complete"));
         assertTrue(r.has("orchestrator", "operator dir-018: fixed-assignment baseline from now on"));
         assertTrue(r.has("orchestrator", "operator dir-019: adaptive repair from now on"));
         assertTrue(r.has("orchestrator", "requested plan-", "(operator request)"));

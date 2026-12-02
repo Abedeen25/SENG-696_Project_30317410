@@ -28,7 +28,7 @@ import java.util.function.Predicate;
  */
 public final class OperatorConsole {
 
-    public enum Status { QUEUED, SENT, APPLIED, REFUSED, FAILED }
+    public enum Status { QUEUED, SENT, APPLIED, REFUSED, FAILED, CANCELLED }
 
     /** A directive and what became of it. */
     public record Entry(Directive directive, Status status, Integer resultTick, String result) {
@@ -98,6 +98,24 @@ public final class OperatorConsole {
             }
         }
         fire();
+    }
+
+    /** Withdraws a directive that has not been delivered yet. Returns false if it already was. */
+    public boolean cancel(int id) {
+        boolean done = false;
+        synchronized (this) {
+            for (int i = 0; i < entries.size(); i++) {
+                Entry e = entries.get(i);
+                if (e.directive().id() == id && e.status() == Status.QUEUED) {
+                    entries.set(i, new Entry(e.directive(), Status.CANCELLED, null, "cancelled before delivery"));
+                    done = true;
+                }
+            }
+        }
+        if (done) {
+            fire();
+        }
+        return done;
     }
 
     /** The run is over: directives still queued are never delivered. */

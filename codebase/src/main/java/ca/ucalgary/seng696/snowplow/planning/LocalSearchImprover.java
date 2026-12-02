@@ -22,6 +22,13 @@ import java.util.Set;
  * in its own direction) and <b>relocate</b> (move one pass to another position). Connectors are
  * directed shortest paths that avoid blocked edges. Deterministic: moves are tried in index order
  * and only strict improvements are taken.</p>
+ *
+ * <p>With a salt capacity, {@link #improve(List, Set, PlanningDeadline, double)} also moves
+ * passes <b>between packages of the same priority class</b> (inter-package relocate): a pass
+ * leaves one package for the best position in another when the receiver's salt stays within one
+ * load and the two packages together get strictly shorter. Every package keeps at least one
+ * pass and its class, so the award gate is unaffected; the salt of both packages is
+ * recomputed.</p>
  */
 public final class LocalSearchImprover {
 
@@ -42,6 +49,101 @@ public final class LocalSearchImprover {
             out.add(improve(p, paths, trees, deadline));
         }
         return out;
+    }
+
+    /**
+     * Intra-package improvement, then passes moved between packages of the same class while it
+     * shortens the plan (receiver salt at most {@code capacityKg}), then intra-package again.
+     */
+    public List<RoutePackage> improve(List<RoutePackage> packages, Set<Long> blocked, PlanningDeadline deadline,
+                                      double capacityKg) {
+        ShortestPaths paths = new ShortestPaths(network, blocked);
+        Map<Long, ShortestPaths.Tree> trees = new HashMap<>();
+        long depot = network.depot().nodeId();
+        List<RoutePackage> pk = new ArrayList<>(packages.size());
+        for (RoutePackage p : packages) {
+            pk.add(improve(p, paths, trees, deadline));
+        }
+        int n = pk.size();
+        List<List<RouteStep>> orders = new ArrayList<>();
+        double[] salt = new double[n];
+        double[] cost = new double[n];
+        for (int k = 0; k < n; k++) {
+            List<RouteStep> o = new ArrayList<>(pk.get(k).steps().stream().filter(x -> x.mode() == StepMode.SERVICE).toList());
+            orders.add(o);
+            salt[k] = saltOf(o);
+            cost[k] = cost(o, depot, paths, trees);
+        }
+        boolean[] changed = new boolean[n];
+        boolean improved = true;
+        while (improved && deadline.remainingMillis() > 100) {
+            improved = false;
+            search:
+            for (int a = 0; a < n; a++) {
+                for (int b = 0; b < n; b++) {
+                    if (a == b || pk.get(a).priority() != pk.get(b).priority() || orders.get(a).size() < 2) {
+                        continue;
+                    }
+                    for (int i = 0; i < orders.get(a).size(); i++) {
+                        if (deadline.remainingMillis() <= 100) {
+                            break search;
+                        }
+                        RouteStep s = orders.get(a).get(i);
+                        double passSalt = network.edge(s.edgeId()).saltKgPerPass();
+                        if (salt[b] + passSalt > capacityKg + 1e-9) {
+                            continue;
+                        }
+                        List<RouteStep> without = new ArrayList<>(orders.get(a));
+                        without.remove(i);
+                        double costA = cost(without, depot, paths, trees);
+                        double bestB = Double.POSITIVE_INFINITY;
+                        int bestJ = -1;
+                        for (int j = 0; j <= orders.get(b).size(); j++) {
+                            List<RouteStep> with = new ArrayList<>(orders.get(b));
+                            with.add(j, s);
+                            double c = cost(with, depot, paths, trees);
+                            if (c < bestB - EPS) {
+                                bestB = c;
+                                bestJ = j;
+                            }
+                        }
+                        if (bestJ >= 0 && costA + bestB < cost[a] + cost[b] - EPS) {
+                            orders.set(a, without);
+                            List<RouteStep> with = new ArrayList<>(orders.get(b));
+                            with.add(bestJ, s);
+                            orders.set(b, with);
+                            salt[a] -= passSalt;
+                            salt[b] += passSalt;
+                            cost[a] = costA;
+                            cost[b] = bestB;
+                            changed[a] = true;
+                            changed[b] = true;
+                            improved = true;
+                            break search;
+                        }
+                    }
+                }
+            }
+        }
+        List<RoutePackage> out = new ArrayList<>(n);
+        for (int k = 0; k < n; k++) {
+            RoutePackage p = pk.get(k);
+            if (changed[k]) {
+                // salt summed in route order, exactly as the independent validator recomputes it
+                RoutePackage moved = rebuild(p, orders.get(k), depot, paths, trees, saltOf(orders.get(k)));
+                p = improve(moved, paths, trees, deadline);
+            }
+            out.add(p);
+        }
+        return out;
+    }
+
+    private double saltOf(List<RouteStep> service) {
+        double s = 0;
+        for (RouteStep r : service) {
+            s += network.edge(r.edgeId()).saltKgPerPass();
+        }
+        return s;
     }
 
     private RoutePackage improve(RoutePackage p, ShortestPaths paths, Map<Long, ShortestPaths.Tree> trees,
@@ -91,7 +193,7 @@ public final class LocalSearchImprover {
         if (best >= p.distanceM() - EPS) {
             return p;
         }
-        return rebuild(p, order, depot, paths, trees);
+        return rebuild(p, order, depot, paths, trees, p.saltRequiredKg());
     }
 
     private double cost(List<RouteStep> order, long depot, ShortestPaths paths, Map<Long, ShortestPaths.Tree> trees) {
@@ -111,7 +213,7 @@ public final class LocalSearchImprover {
     }
 
     private RoutePackage rebuild(RoutePackage p, List<RouteStep> order, long depot, ShortestPaths paths,
-                                 Map<Long, ShortestPaths.Tree> trees) {
+                                 Map<Long, ShortestPaths.Tree> trees, double saltKg) {
         List<RouteStep> steps = new ArrayList<>();
         double distance = 0;
         long at = depot;
@@ -129,7 +231,7 @@ public final class LocalSearchImprover {
             steps.add(new RouteStep(p.packageId(), steps.size(), edgeId, null, StepMode.DEADHEAD));
             distance += network.edge(edgeId).lengthM();
         }
-        return new RoutePackage(p.packageId(), p.planId(), p.priority(), p.saltRequiredKg(), distance,
+        return new RoutePackage(p.packageId(), p.planId(), p.priority(), saltKg, distance,
                 List.copyOf(steps));
     }
 
