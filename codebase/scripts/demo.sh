@@ -7,7 +7,9 @@
 #   residual re-planning and re-auction → event outcome, logs and metrics in output/<runId>/.
 # Extra options are passed on, e.g. scripts/demo.sh --tick-ms 500 or --dark.
 set -euo pipefail
-cd "$(dirname "${BASH_SOURCE[0]}")/.."
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+snow_windows_delegate demo "$@"
 exec scripts/run.sh --no-dialog --network data/calgary/beltline-district.json \
   --scenario data/calgary/storm-6h.json --fleet data/sample/fleet-6.json \
   --sniffer --inspect orchestrator "$@"

@@ -1,0 +1,9 @@
+# Line endings that keep the scripts working on every platform, whatever core.autocrlf says:
+# shell scripts must stay LF (bash fails on CR), Windows batch files are safest as CRLF.
+* text=auto
+*.sh   text eol=lf
+*.py   text eol=lf
+*.cmd  text eol=crlf
+*.ps1  text eol=crlf
+*.jar  binary
+*.png  binary

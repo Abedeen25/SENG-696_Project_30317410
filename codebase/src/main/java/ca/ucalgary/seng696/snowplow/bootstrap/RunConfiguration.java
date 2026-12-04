@@ -53,6 +53,7 @@ public final class RunConfiguration {
                 case "--config" -> i++;
                 case "--headless" -> cfg.set("ui.enabled", "false");
                 case "--no-dialog" -> cfg.set("ui.startDialog", "false");
+                case "--no-splash" -> cfg.set("ui.splash", "false");
                 case "--rma" -> cfg.set("jade.rma", "true");
                 case "--sniffer" -> cfg.set("jade.sniffer", "true");
                 case "--verbose" -> {
@@ -100,6 +101,7 @@ public final class RunConfiguration {
                 Usage: scripts/run.sh [options]
                   --headless            no Swing monitor (console + CSV/SQLite only)
                   --no-dialog           start at once with the configured inputs (no start dialog)
+                  --no-splash           no splash screen at launch
                   --plows 3|6           use data/sample/fleet-<n>.json
                   --network FILE        district network JSON
                   --fleet FILE          fleet configuration JSON
@@ -149,6 +151,12 @@ public final class RunConfiguration {
     public long getLong(String key) { return Long.parseLong(get(key)); }
     public double getDouble(String key) { return Double.parseDouble(get(key)); }
     public boolean getBool(String key) { return Boolean.parseBoolean(get(key)); }
+
+    /** {@code key} as a boolean, or {@code dflt} when an older configuration file lacks it. */
+    public boolean getBool(String key, boolean dflt) {
+        String v = props.getProperty(key);
+        return v == null || v.isBlank() ? dflt : Boolean.parseBoolean(v.trim());
+    }
     public Path getPath(String key) { return Path.of(get(key)); }
 
     /** Optional tick cap from --ticks; null means "run to the scenario horizon". */

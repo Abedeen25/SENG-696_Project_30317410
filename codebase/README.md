@@ -31,15 +31,22 @@ Beyond A2, the system is **interactive**:
 - The **map is a city map of Calgary**: the Beltline street grid with real names and one-way
   pairs, highways, rivers, the railway, parks and landmarks.
 
-The 112 tests cover A2 Table 10 (T1–T12), the codec checks, operator input and its replay, and
+The 114 tests cover A2 Table 10 (T1–T12), the codec checks, operator input and its replay, and
 the map rendering.
 
 ## Quick start
 
+New to the project? **[GET_STARTED.md](GET_STARTED.md)** walks through setup and a first run on
+Linux, macOS and Windows, with troubleshooting. In short: `scripts/run.sh` on Linux and macOS,
+or `scripts\run.cmd` on Windows. The first run installs everything it needs into the project
+folder.
+
 ```bash
 cd codebase
-scripts/setup.sh                 # one time: JDK 17, Maven, JADE into .tools/ and lib/, then builds
-scripts/run.sh                   # GUI: a start dialog, then the run (see "The GUI" below)
+scripts/setup.sh                 # one time (run.sh does it too): JDK 17, Maven, JADE into .tools/ and lib/, then builds
+scripts/run.sh                   # GUI: splash, a start dialog, then the run (see "The GUI" below)
+scripts/doctor.sh                # check the installation; says how to fix anything missing
+scripts/test.sh                  # the automated tests
 scripts/demo.sh                  # the A2 §12.5 demonstration: Beltline, 6 plows, JADE Sniffer
 scripts/run.sh --headless --tick-ms 0   # console + CSV + SQLite only, at full speed
 scripts/run.sh --help            # all options
@@ -58,26 +65,46 @@ scripts/vscode-setup.sh          # optional: point VS Code's Java extension at .
 `--no-dialog`, any input option (`--network`, `--scenario`, `--plows`, …), `--headless` and
 `--snapshot` skip it.
 
-Run the tests (about one minute; ten of them start the real JADE platform):
+**Windows.** Each script has a `.cmd` twin that works from Command Prompt, PowerShell or a
+double-click: `scripts\setup.cmd`, `run.cmd`, `demo.cmd`, `doctor.cmd`, `test.cmd`,
+`replay.cmd` and `experiments.cmd`. They all run `scripts/snowplow.ps1` through the Windows
+PowerShell that comes with Windows, with no change to the execution policy. From Git Bash, the
+`.sh` scripts hand over to it automatically.
 
-```bash
-source scripts/env.sh            # puts the project's JDK and Maven on PATH
-mvn test
-```
+**Splash screen.** At launch, a splash screen shows start-up progress:
 
-Requirements: Linux or macOS, `bash`, `curl`, `git`, `python3` (used by setup to read the
-JDK download metadata, and by the two data generators), internet access for the first setup.
+- a plow clears a route across a street map;
+- a labelled bar names each step, from loading the interface and validating the inputs to
+  starting the JADE platform and then each agent.
+
+It hides while the start dialog is open and fades out once every agent has registered.
+`--no-splash` or `ui.splash=false` turns it off; there is none with `--headless` or
+`--snapshot`. Start-up errors, such as a rejected input file, appear in a dialog as well as on
+the console.
+
+Run the tests (a few minutes; ten of them start the real JADE platform) with
+`scripts/test.sh` (`scripts\test.cmd`). If you prefer plain Maven, run
+`source scripts/env.sh`, which puts the project's JDK and Maven on PATH, then `mvn test`.
+
+Requirements: only internet access for the first setup, and about 600 MB of disk.
+
+- **Linux and macOS:** `bash`, `curl` and `tar`.
+- **Windows 10 or 11:** nothing extra.
+
 Nothing is installed outside `codebase/`: the JDK, Maven and the Maven repository live in
-`.tools/` (git-ignored).
+`.tools/` (git-ignored). Python 3 is only needed to regenerate the data files
+(`scripts/make_*.py`).
 
 ### About the JADE jar
 
-JADE is not on Maven Central, so `scripts/setup.sh` puts it at `lib/jade.jar`:
+JADE is not on Maven Central, so `scripts/setup.sh` (Windows: `scripts\setup.cmd`) puts it at
+`lib/jade.jar`:
 
 1. If `lib/jade.jar` already exists it is used as is.
 2. Otherwise it tries the official JADE 4.6.0 jar from `jade.tilab.com`.
 3. If that site is unreachable, it builds JADE from the official source at
-   `gitlab.com/jade-project/jade` (version 4.5.3, pinned commit).
+   `gitlab.com/jade-project/jade` (version 4.5.3, pinned commit), downloaded as a source
+   archive, so git is not needed.
 
 `lib/JADE_VERSION` records which one was used. The agent, behaviour, protocol and content
 APIs used here are the same in 4.5.3 and 4.6.0. To use 4.6.0 exactly, download it from
@@ -473,6 +500,7 @@ e.g. `sqlite3 output/snowplow.db "select run_id, outcome from simulation_run"`.
 | `ui.inspect` | (empty) | agent whose property panel is open at start (`--inspect AGENT`) |
 | `ui.theme` | light | `light`, `dark` or `contrast` (`--dark`, `--contrast`) |
 | `ui.startDialog` | true | start dialog when the window is used without input options (`--no-dialog`) |
+| `ui.splash` | true | splash screen with start-up progress at launch (`--no-splash`) |
 | `clock.phaseTimeoutMillis` | 30000 | phase watchdog |
 
 ## Input formats (A2 §10.6)
@@ -560,7 +588,9 @@ network's SHA-256 (`networkHash` in `metrics.txt`).
 codebase/
   config/run.properties        launch parameters
   data/sample/ data/calgary/ data/test/
-  scripts/setup.sh run.sh env.sh experiments.sh replay.sh demo.sh vscode-setup.sh
+  scripts/setup.sh run.sh demo.sh test.sh doctor.sh experiments.sh replay.sh  (Linux, macOS)
+          common.sh env.sh vscode-setup.sh                                     (shared helpers)
+          *.cmd + snowplow.ps1                                                 (Windows twins)
           make_scenarios.py make_district.py calgary_basemap.py annotate_sample_grid.py
   src/main/java/ca/ucalgary/seng696/snowplow/
     bootstrap/    Main, RunConfiguration, AgentLauncher, RunContext
@@ -585,7 +615,7 @@ codebase/
     ui/           MonitorPanel, MonitorFrame, Theme, AgentAvatar, AgentCard, AgentNetworkView,
                   AgentInspector (agent property panels), StartDialog,
                   ActivityFeed, KpiTile, DistrictMapView (city map),                   RouteBoardTableModel, WrapLayout
-  src/test/java/…              unit tests and platform integration tests (112)
+  src/test/java/…              unit tests and platform integration tests (114)
 ```
 
 ## Gaia model to code

@@ -19,8 +19,16 @@ import ca.ucalgary.seng696.snowplow.simulation.ClockService;
 import ca.ucalgary.seng696.snowplow.simulation.ScenarioReader;
 import ca.ucalgary.seng696.snowplow.ui.MonitorFrame;
 import ca.ucalgary.seng696.snowplow.ui.MonitorPanel;
+import ca.ucalgary.seng696.snowplow.ui.SplashWindow;
+import ca.ucalgary.seng696.snowplow.ui.StartDialog;
+import ca.ucalgary.seng696.snowplow.ui.Theme;
 import ca.ucalgary.seng696.snowplow.validation.InputValidationException;
 
+import javax.swing.JOptionPane;
+import javax.swing.JScrollPane;
+import javax.swing.JTextArea;
+import javax.swing.SwingUtilities;
+import java.awt.Dimension;
 import java.awt.GraphicsEnvironment;
 import java.nio.file.Path;
 import java.time.LocalDateTime;
@@ -65,25 +73,44 @@ public final class Main {
             return 0;
         }
         JADE_LOG.setLevel(Level.WARNING);
+        boolean window = cfg.uiEnabled() && !GraphicsEnvironment.isHeadless() && cfg.get("ui.snapshot").isEmpty();
+        SplashWindow splash = window && cfg.getBool("ui.splash", true)
+                ? SplashWindow.open(Theme.parse(cfg.get("ui.theme"))) : null;
+        try {
+            return run(cfg, splash, exitWhenDone);
+        } finally {
+            if (splash != null) {
+                splash.close(); // normally already closed once the agents are up
+            }
+        }
+    }
+
+    private static int run(RunConfiguration cfg, SplashWindow splash, boolean exitWhenDone) {
         // Start dialog: with the window and no inputs on the command line, let the user choose them.
         if (cfg.uiEnabled() && !GraphicsEnvironment.isHeadless() && cfg.getBool("ui.startDialog")
                 && !cfg.inputsGiven() && cfg.get("ui.snapshot").isEmpty()) {
-            if (!ca.ucalgary.seng696.snowplow.ui.StartDialog.ask(cfg)) {
+            step(splash, "Ready", 0.15);
+            if (splash != null) {
+                splash.pause();
+            }
+            if (!StartDialog.ask(cfg)) {
                 System.out.println("Start dialog closed: no run.");
                 return 0;
             }
+            if (splash != null) {
+                splash.resume();
+            }
         }
 
+        step(splash, "Validating the district, fleet and storm…", 0.22);
         InputBundle inputs;
         try {
             inputs = InputLoader.load(cfg.getPath("input.network"), cfg.getPath("input.fleet"),
                     cfg.getPath("input.scenario"));
         } catch (InputValidationException e) {
-            System.err.println("Input rejected before agent start:\n" + e.getMessage());
-            return 1;
+            return fail(splash, "Input rejected before agent start:\n" + e.getMessage());
         } catch (Exception e) {
-            System.err.println("Cannot read inputs: " + e);
-            return 1;
+            return fail(splash, "Cannot read inputs: " + e);
         }
 
         String runId = "run-" + LocalDateTime.now().format(DateTimeFormatter.ofPattern("yyyyMMdd-HHmmss"));
@@ -95,6 +122,7 @@ public final class Main {
                 cfg.getBool("console.showWeatherUpdates")));
         MessageCounter counter = new MessageCounter();
         bus.addSink(counter);
+        step(splash, "Opening the run log and database…", 0.32);
         SqliteRunStore db;
         try {
             bus.addSink(new EventLogWriter(runDir.resolve("events.csv")));
@@ -103,8 +131,7 @@ public final class Main {
                     inputs.scenario().horizonTicks(), inputs, cfg.snapshot());
             bus.addSink(db);
         } catch (Exception e) {
-            System.err.println("Cannot open outputs in " + outDir + ": " + e);
-            return 1;
+            return fail(splash, "Cannot open outputs in " + outDir + ": " + e);
         }
 
         World world = new World(inputs);
@@ -119,8 +146,7 @@ public final class Main {
                 int n = ctx.operator().load(Path.of(script));
                 bus.lifecycle("runtime", "operator script " + script + ": " + n + " directive(s) queued");
             } catch (Exception e) {
-                System.err.println("Cannot read operator script " + script + ": " + e.getMessage());
-                return 1;
+                return fail(splash, "Cannot read operator script " + script + ": " + e.getMessage());
             }
         }
         clock.setOperatorGate(t -> ctx.operator().hasDue(t, OperatorAgent::delivered));
@@ -133,6 +159,7 @@ public final class Main {
         MonitorPanel panel = null;
         MonitorFrame ui = null;
         if (showWindow || !snapshot.isEmpty()) {
+            step(splash, "Building the monitor…", 0.42);
             panel = MonitorPanel.create(ctx, runDir);
             bus.addSink(panel);
             if (showWindow) {
@@ -145,9 +172,19 @@ public final class Main {
                 inputs.fleet().size(), inputs.scenario().name(), clock.lastTick() + 1, inputs.scenario().seed()));
 
         AgentLauncher launcher = new AgentLauncher(ctx);
+        int[] started = {0};
+        launcher.onStart(name -> {
+            started[0]++;
+            step(splash, "Starting " + name + " (" + started[0] + " of " + launcher.agentCount() + ")",
+                    0.55 + 0.4 * started[0] / launcher.agentCount());
+        });
         String outcome;
         try {
+            step(splash, "Starting the JADE platform…", 0.5);
             launcher.startAll();
+            if (splash != null) {
+                splash.finish("All agents registered · starting the clock");
+            }
             clock.setHook((tick, entry) -> {
                 // Scenario conditions a Plow sensor can detect, and their scripted clearance.
                 entry.incidents().stream().filter(i -> i.detection() == DetectionSource.PLOW_SENSOR)
@@ -218,6 +255,35 @@ public final class Main {
             ui.awaitClosed(); // keep the window open for inspection
         }
         return outcome.startsWith("FAILED") ? 1 : 0;
+    }
+
+    private static void step(SplashWindow splash, String text, double fraction) {
+        if (splash != null) {
+            splash.status(text, fraction);
+        }
+    }
+
+    /** Reports a start-up error on the console and, with the window, in a dialog. Returns exit code 1. */
+    private static int fail(SplashWindow splash, String message) {
+        System.err.println(message);
+        if (splash != null) {
+            splash.close();
+            try {
+                SwingUtilities.invokeAndWait(() -> {
+                    JTextArea text = new JTextArea(message);
+                    text.setEditable(false);
+                    text.setLineWrap(true);
+                    text.setWrapStyleWord(true);
+                    JScrollPane pane = new JScrollPane(text);
+                    pane.setPreferredSize(new Dimension(560, Math.min(320, 60 + 18 * message.split("\n").length)));
+                    JOptionPane.showMessageDialog(null, pane, "Snow Plowing MAS — cannot start",
+                            JOptionPane.ERROR_MESSAGE);
+                });
+            } catch (Exception ignored) {
+                // the console message above is enough
+            }
+        }
+        return 1;
     }
 
     /** ADD_PLOW: the platform starts a new Plow agent at the depot; it joins through the DF. */

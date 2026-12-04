@@ -1,11 +1,13 @@
 #!/usr/bin/env bash
-# Build (if needed) and run the snow-plowing MAS.
-#   scripts/run.sh                      Swing monitor + console
+# Start the snow-plowing MAS (Linux, macOS, WSL; on Windows use scripts\run.cmd).
+# Sets up the JDK, Maven and JADE on first use and rebuilds when the sources changed.
+#   scripts/run.sh                      splash, start dialog, then the monitor window
 #   scripts/run.sh --headless           console, CSV and SQLite only
 #   scripts/run.sh --help               all options
 set -euo pipefail
-ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
-cd "$ROOT"
+# shellcheck source=common.sh
+source "$(dirname "${BASH_SOURCE[0]}")/common.sh"
+snow_windows_delegate run "$@"
 
 # The monitor window needs a display. A terminal inside a Flatpak sandbox (e.g. VS Code
 # installed from Flathub) has none, so relaunch this script on the host desktop instead.
@@ -17,20 +19,12 @@ done
 if $wants_window && [ -z "${DISPLAY:-}" ] && [ -f /.flatpak-info ] \
    && [ -z "${SNOWPLOW_NO_HOST_RELAUNCH:-}" ] && command -v flatpak-spawn >/dev/null; then
   echo "No display inside the Flatpak sandbox: relaunching on the host desktop (flatpak-spawn --host)." >&2
-  exec flatpak-spawn --host --directory="$ROOT" "$ROOT/scripts/run.sh" "$@"
+  exec flatpak-spawn --host --directory="$SNOW_ROOT" "$SNOW_ROOT/scripts/run.sh" "$@"
 fi
-source scripts/env.sh
-
-if [ ! -f lib/jade.jar ] || ! command -v mvn >/dev/null || ! command -v java >/dev/null; then
-  echo "Environment not set up yet; running scripts/setup.sh first." >&2
-  scripts/setup.sh
+if $wants_window && [ "$(uname -s)" = Linux ] && [ -z "${DISPLAY:-}" ] && [ -z "${WAYLAND_DISPLAY:-}" ]; then
+  echo "No graphical display found: the run continues in the console (add --headless to skip this check)." >&2
 fi
 
-# Rebuild when any source, resource or the pom is newer than the last build.
-stamp=target/.build-stamp
-if [ ! -f "$stamp" ] || [ -n "$(find src pom.xml -newer "$stamp" -print -quit)" ]; then
-  mvn -q -o -DskipTests package || mvn -q -DskipTests package
-  touch "$stamp"
-fi
-
-exec java -cp "target/classes:target/lib/*:lib/jade.jar" ca.ucalgary.seng696.snowplow.bootstrap.Main "$@"
+snow_ensure_setup
+snow_ensure_built
+snow_exec_java ca.ucalgary.seng696.snowplow.bootstrap.Main "$@"

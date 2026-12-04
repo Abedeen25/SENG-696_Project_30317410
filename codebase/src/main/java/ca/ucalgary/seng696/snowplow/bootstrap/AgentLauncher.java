@@ -35,9 +35,20 @@ public final class AgentLauncher {
     private final RunContext ctx;
     private final Map<String, AgentController> controllers = java.util.Collections.synchronizedMap(new LinkedHashMap<>());
     private ContainerController main;
+    private java.util.function.Consumer<String> onStart = name -> { };
 
     public AgentLauncher(RunContext ctx) {
         this.ctx = ctx;
+    }
+
+    /** Called with each agent's local name just before it starts (start-up progress on the splash). */
+    public void onStart(java.util.function.Consumer<String> listener) {
+        this.onStart = listener;
+    }
+
+    /** Agents {@link #startAll()} starts: Weather, Planner, Monitor, the Plows, Orchestrator, Operator. */
+    public int agentCount() {
+        return 5 + ctx.inputs().fleet().plowIds().size();
     }
 
     public void startAll() throws Exception {
@@ -97,6 +108,7 @@ public final class AgentLauncher {
     }
 
     private void start(String name, Agent agent) throws StaleProxyException {
+        onStart.accept(name);
         AgentController c = main.acceptNewAgent(name, agent);
         controllers.put(name, c);
         c.start();
