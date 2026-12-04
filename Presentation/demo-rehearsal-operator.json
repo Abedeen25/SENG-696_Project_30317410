@@ -1,0 +1,3 @@
+{ "formatVersion": 1, "directives": [
+  { "tick": 120, "kind": "REPAIR", "plowId": 1 },
+  { "tick": 210, "kind": "REPAIR", "plowId": 2 } ] }
